@@ -42,23 +42,31 @@ public class InterestService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Interests interests(AuthenticatedUser user) {
         requireResident(user.id());
+        return new Interests(savedStrengths(user.id()));
+    }
+
+    Map<String, Integer> savedStrengths(long userId) {
         Map<String, Integer> strengths = new LinkedHashMap<>();
-        mapper.interests(user.id()).forEach(row -> strengths.put(row.topicCode(), row.strength()));
-        return new Interests(strengths);
+        mapper.interests(userId).forEach(row -> strengths.put(row.topicCode(), row.strength()));
+        return strengths;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Interests replaceInterests(AuthenticatedUser user, Interests request) {
         long userId = user.id();
         lockResident(userId);
-        Set<String> activeTopics = topics().stream().map(Topic::code).collect(Collectors.toSet());
-        if (!activeTopics.containsAll(request.strengths().keySet())) {
-            throw invalid("兴趣主题不存在或已停用");
-        }
+        requireActiveTopics(request.strengths().keySet());
         Instant now = clock.instant();
         mapper.deleteInterests(userId);
         request.strengths().forEach((topic, strength) -> mapper.insertInterest(userId, topic, strength, now));
         return new Interests(Map.copyOf(request.strengths()));
+    }
+
+    void requireActiveTopics(Set<String> codes) {
+        Set<String> activeTopics = topics().stream().map(Topic::code).collect(Collectors.toSet());
+        if (!activeTopics.containsAll(codes)) {
+            throw invalid("兴趣主题不存在或已停用");
+        }
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -101,7 +109,7 @@ public class InterestService {
         return participation(request.intent(), validUntil, slots, nextVersion, now);
     }
 
-    private void requireResident(long id) {
+    void requireResident(long id) {
         if (!mapper.activeResident(id)) {
             throw residentRequired();
         }

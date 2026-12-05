@@ -21,6 +21,8 @@ pom.xml           IntelliJ IDEA 的 Maven 工作区入口
 .\scripts\stop.ps1
 ```
 
-修改代码后先重新打包，停止旧后端，再启动。需要保留数据库运行时，停止后端使用 `scripts/stop.ps1 -KeepDatabase`。
+`scripts/start.ps1` 启动新后端进程前会从当前源码重新打包。修改代码后，先停止旧后端再启动。需要保留数据库运行时，使用 `scripts/stop.ps1 -KeepDatabase`。
+
+后端启动后会从已保存的兴趣评分训练 FCM，用于活动主题同分时的排序。已认证居民可以通过 `POST /api/fcm/recommendations` 预览一组 `strengths` 评分的推荐结果。运行 `.\scripts\maven.ps1 test` 可检查评分保存、推荐预览和聚类边界。
 
 数据库、上传图片和本机生成的账号密码分别保存在 `.runtime/` 与 `.local/`，均不提交 Git。数据库结构和数据初始化通过脚本在接收方电脑生成，不随源码携带本机数据库或密码。

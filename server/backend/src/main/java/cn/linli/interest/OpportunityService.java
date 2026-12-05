@@ -58,7 +58,15 @@ public class OpportunityService {
     }
 
     public List<Opportunity> current(AuthenticatedUser user) {
-        return mapper.currentOpportunities(user.id(), clock.instant()).stream()
+        return currentForSavedUser(user.id());
+    }
+
+    List<Opportunity> currentForSubmittedInterests() {
+        return currentForSavedUser(null);
+    }
+
+    private List<Opportunity> currentForSavedUser(Long userId) {
+        return mapper.currentOpportunities(userId, clock.instant()).stream()
             .map(OpportunityService::publicView).toList();
     }
 

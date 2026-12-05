@@ -24,7 +24,7 @@ if (Test-LocalPort $DevConfig.serverPort) {
     return
 }
 $jar = Join-Path $ProjectRoot 'backend\target\linli-backend-0.0.1-SNAPSHOT.jar'
-if (!(Test-Path $jar)) { & "$PSScriptRoot\maven.ps1" clean package }
+& "$PSScriptRoot\maven.ps1" clean package
 $app = Start-Process -FilePath $JavaExe -ArgumentList @('-Dfile.encoding=UTF-8','-Duser.timezone=Asia/Shanghai','-jar',"`"$jar`"") -WorkingDirectory $ProjectRoot -WindowStyle Hidden -RedirectStandardOutput "$RuntimeRoot\backend.log" -RedirectStandardError "$RuntimeRoot\backend-error.log" -PassThru
 @{id=$app.Id; startTime=$app.StartTime.ToUniversalTime().ToString('o')} | ConvertTo-Json | Set-Content "$RuntimeRoot\backend-process.json"
 for ($i=0; $i -lt 60; $i++) {

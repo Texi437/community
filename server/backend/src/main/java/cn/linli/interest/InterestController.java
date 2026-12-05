@@ -13,11 +13,11 @@ import static cn.linli.interest.InterestDtos.*;
 @RequestMapping("/api")
 public class InterestController {
     private final InterestService interests;
-    private final OpportunityService opportunities;
+    private final RecommendationService recommendations;
 
-    public InterestController(InterestService interests, OpportunityService opportunities) {
+    public InterestController(InterestService interests, RecommendationService recommendations) {
         this.interests = interests;
-        this.opportunities = opportunities;
+        this.recommendations = recommendations;
     }
 
     @GetMapping("/interests/topics")
@@ -49,6 +49,12 @@ public class InterestController {
 
     @GetMapping("/activity-opportunities")
     public List<Opportunity> opportunities(@AuthenticationPrincipal AuthenticatedUser user) {
-        return opportunities.current(user);
+        return recommendations.current(user);
+    }
+
+    @PostMapping("/fcm/recommendations")
+    public RecommendationPreview preview(@AuthenticationPrincipal AuthenticatedUser user,
+                                         @Valid @RequestBody Interests body) {
+        return recommendations.preview(user, body);
     }
 }

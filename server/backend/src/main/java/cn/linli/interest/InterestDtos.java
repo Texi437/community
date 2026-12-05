@@ -32,6 +32,11 @@ public final class InterestDtos {
 
     public record Participation(Intent intent, Instant validUntil, List<Slot> slots, int version, boolean expired) {}
 
+    public record Membership(String clusterId, double membership) {}
+
+    public record RecommendationPreview(String mode, List<Membership> memberships,
+                                        List<Opportunity> recommendations) {}
+
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Opportunity(
         String id, String topicCode, long venueId, Instant startsAt, Instant endsAt, String title, String reason,

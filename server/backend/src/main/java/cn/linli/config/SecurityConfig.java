@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/users/me", "/api/users/me/interests", "/api/users/me/participation").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/fcm/recommendations").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/users/me/permissions", "/api/users/me/interests", "/api/users/me/participation", "/api/users/me/activities",
                     "/api/interests/topics", "/api/activity-opportunities", "/api/venues", "/api/activities", "/api/activities/{id}", "/api/activities/{id}/participants").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/residents", "/api/residents/{id}").hasAnyRole("STAFF", "ADMIN")

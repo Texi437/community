@@ -33,6 +33,16 @@ public interface InterestMapper {
         """)
     List<InterestRow> interests(long userId);
 
+    @Select("""
+        SELECT i.`用户编号` AS userId, i.`主题代码` AS topicCode, i.`强度` AS strength
+        FROM `用户兴趣` i
+        JOIN `兴趣主题` t ON t.`主题代码` = i.`主题代码` AND t.`启用` = TRUE
+        JOIN `用户账号` u ON u.`用户编号` = i.`用户编号` AND u.`状态` = 'ACTIVE'
+        JOIN `居民资料` r ON r.`用户编号` = i.`用户编号`
+        ORDER BY i.`用户编号`, i.`主题代码`
+        """)
+    List<TrainingInterestRow> trainingInterests();
+
     @Delete("DELETE FROM `用户兴趣` WHERE `用户编号` = #{userId}")
     void deleteInterests(long userId);
 
@@ -154,13 +164,14 @@ public interface InterestMapper {
             )
             AND NOT EXISTS (
                 SELECT 1 FROM `用户兴趣` i
-                WHERE i.`用户编号` = #{userId} AND i.`主题代码` = o.`主题代码` AND i.`强度` = 0
+                WHERE i.`用户编号` = #{userId,jdbcType=BIGINT} AND i.`主题代码` = o.`主题代码` AND i.`强度` = 0
             )
         ORDER BY o.`开始时间`, o.`主题代码`, o.`场地编号`, o.`机会编号`
         """)
-    List<OpportunityRow> currentOpportunities(@Param("userId") long userId, @Param("now") Instant now);
+    List<OpportunityRow> currentOpportunities(@Param("userId") Long userId, @Param("now") Instant now);
 
     record InterestRow(String topicCode, int strength) {}
+    record TrainingInterestRow(long userId, String topicCode, int strength) {}
     record ParticipationRow(Intent intent, Instant validUntil, int version) {}
     record VenueRow(long id, LocalTime opensAt, LocalTime closesAt) {}
     record OccupiedSlot(long venueId, Instant startsAt, Instant endsAt) {}
