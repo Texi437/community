@@ -5,9 +5,12 @@ import android.graphics.Typeface;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
+import androidx.annotation.DrawableRes;
+import androidx.core.view.ViewCompat;
 import androidx.lifecycle.SavedStateHandle;
 import com.example.neighborhood.R;
 import com.example.neighborhood.databinding.*;
+import com.example.neighborhood.model.DictionaryOption;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
@@ -51,18 +54,32 @@ public final class Views {
       LinearLayout parent, String tag, String title, String detail, Runnable action) {
     ItemCardBinding card =
         ItemCardBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+    bindCard(card, tag, title, detail, action);
+    parent.addView(card.getRoot());
+    return card.getRoot();
+  }
+
+  static void bindCard(
+      ItemCardBinding card, String tag, String title, String detail, Runnable action) {
     card.tag.setText(tag);
     card.tag.setVisibility(tag == null || tag.isEmpty() ? View.GONE : View.VISIBLE);
     card.title.setText(title);
     card.detail.setText(detail);
     card.detail.setVisibility(detail == null || detail.isEmpty() ? View.GONE : View.VISIBLE);
-    if (action != null) {
-      card.getRoot().setClickable(true);
-      card.getRoot().setFocusable(true);
-      card.getRoot().setOnClickListener(v -> action.run());
-    }
-    parent.addView(card.getRoot());
-    return card.getRoot();
+    MaterialCardView root = card.getRoot();
+    root.setOnClickListener(action == null ? null : view -> action.run());
+    root.setClickable(action != null);
+    root.setFocusable(action != null);
+  }
+
+  public static TextView photoHeader(LinearLayout parent, @DrawableRes int image, String title) {
+    ItemPhotoHeaderBinding header =
+        ItemPhotoHeaderBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+    header.photo.setImageResource(image);
+    header.title.setText(title);
+    ViewCompat.setAccessibilityHeading(header.title, true);
+    parent.addView(header.getRoot());
+    return header.title;
   }
 
   public static TextInputEditText field(
@@ -100,31 +117,32 @@ public final class Views {
     text(parent, label, 14, R.color.ink);
     Spinner spinner = new Spinner(parent.getContext());
     spinner.setMinimumHeight(dp(parent.getContext(), 48));
-    ArrayAdapter<T> adapter =
-        new ArrayAdapter<>(
-            parent.getContext(), android.R.layout.simple_spinner_dropdown_item, values);
-    spinner.setAdapter(adapter);
+    setSpinnerItems(spinner, values);
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
     params.bottomMargin = dp(parent.getContext(), 16);
     parent.addView(spinner, params);
     return spinner;
   }
 
+  public static <T> void setSpinnerItems(Spinner spinner, List<T> values) {
+    spinner.setAdapter(
+        new ArrayAdapter<>(
+            spinner.getContext(), android.R.layout.simple_spinner_dropdown_item, values));
+  }
+
   public static Spinner options(
       LinearLayout parent, String label, String key,
-      List<com.example.neighborhood.model.DictionaryOption> available, SavedStateHandle state,
+      List<DictionaryOption> available, SavedStateHandle state,
       java.util.function.UnaryOperator<String> legacyCode) {
     var values = new java.util.ArrayList<>(available);
     String saved = state.get(key);
     int selected = 0;
     if (saved != null) {
-      selected = -1;
       String code = legacyCode.apply(saved);
-      for (int i = 0; i < values.size(); i++)
-        if (values.get(i).code.equals(code) || values.get(i).label.equals(saved)) { selected = i; break; }
+      selected = DictionaryOption.indexOf(values, code, saved);
       if (selected < 0) {
         selected = values.size();
-        values.add(new com.example.neighborhood.model.DictionaryOption(code, "原选项已停用，请重新选择"));
+        values.add(new DictionaryOption(code, "原选项已停用，请重新选择"));
       }
     }
     Spinner field = spinner(parent, label, values);

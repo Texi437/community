@@ -21,12 +21,19 @@ public final class RemoteInterestRepository implements InterestRepository {
   }
 
   @Override
-  public InterestProfile get(Session session) {
-    InterestProfile result = new InterestProfile();
+  public Map<String, Integer> strengths(Session session) {
     JsonObject strengths =
         api.get("/api/users/me/interests", session).getAsJsonObject().getAsJsonObject("strengths");
+    Map<String, Integer> ratings = new LinkedHashMap<>();
     for (Map.Entry<String, JsonElement> entry : strengths.entrySet())
-      result.strengths.put(entry.getKey(), entry.getValue().getAsInt());
+      ratings.put(entry.getKey(), entry.getValue().getAsInt());
+    return ratings;
+  }
+
+  @Override
+  public InterestProfile get(Session session) {
+    InterestProfile result = new InterestProfile();
+    result.strengths = strengths(session);
     JsonObject recent = api.get("/api/users/me/participation", session).getAsJsonObject();
     result.intent = InterestProfile.Intent.valueOf(text(recent, "intent"));
     result.validUntil = time(recent, "validUntil");

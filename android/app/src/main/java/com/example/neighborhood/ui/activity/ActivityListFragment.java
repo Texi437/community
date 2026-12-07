@@ -2,10 +2,14 @@ package com.example.neighborhood.ui.activity;
 
 import android.os.Bundle;
 import com.example.neighborhood.R;
-import com.example.neighborhood.model.*;
-import com.example.neighborhood.ui.common.*;
+import com.example.neighborhood.model.CommunityActivity;
+import com.example.neighborhood.ui.common.CardPager;
+import com.example.neighborhood.ui.common.ScreenFragment;
+import com.example.neighborhood.ui.common.Times;
+import com.example.neighborhood.ui.common.Views;
 import com.example.neighborhood.ui.interest.OpportunityFragment;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class ActivityListFragment extends ScreenFragment<List<CommunityActivity>> {
 
@@ -42,15 +46,25 @@ public final class ActivityListFragment extends ScreenFragment<List<CommunityAct
 
   @Override
   protected void render(List<CommunityActivity> activities) {
-    heading(title(), null);
-    if (scope().equals("all")) {
-      Views.card(binding.body, "共同兴趣", "发现活动机会", null, () -> open(new OpportunityFragment()));
+    String scope = scope();
+    boolean carousel = scope.equals("all");
+    if (carousel) {
+      binding.toolbarTitle.setText(null);
+      Views.photoHeader(binding.body, R.drawable.community_activity, title());
+      Views.card(binding.body, null, "发现活动机会", null, () -> open(new OpportunityFragment()));
       button("＋ 发起活动", () -> open(new ActivityFormFragment()));
+    } else {
+      heading(title(), null);
     }
-    if (activities.isEmpty()) Views.card(binding.body, "", "这里暂时没有活动", null, null);
+    if (activities.isEmpty()) {
+      Views.card(binding.body, null, "这里暂时没有活动", null, null);
+      return;
+    }
+    List<CardPager.Item> cards = new ArrayList<>();
+    long now = System.currentTimeMillis();
     for (CommunityActivity activity : activities) {
-      String status = activity.statusLabel(System.currentTimeMillis());
-      if (scope().equals("enrolled") && activity.enrollmentStatus != null) {
+      String status = activity.statusLabel(now);
+      if (scope.equals("enrolled") && activity.enrollmentStatus != null) {
         switch (activity.enrollmentStatus) {
           case WITHDRAWN:
             status += " · 已退出";
@@ -64,15 +78,23 @@ public final class ActivityListFragment extends ScreenFragment<List<CommunityAct
         }
       }
       String detail =
-          Times.range(activity.time) + "\n" + activity.enrollmentCount + " / " + activity.capacity + " 人已报名";
-      com.google.android.material.card.MaterialCardView card =
-          Views.card(
-              binding.body,
+          Times.range(activity.time)
+              + "\n" + activity.enrollmentCount + " / " + activity.capacity + " 人已报名";
+      cards.add(
+          new CardPager.Item(
               activity.topic + " · " + status,
               activity.title,
               detail,
-              () -> open(ActivityDetailFragment.create(activity.id)));
-      card.setCardBackgroundColor(requireContext().getColor(R.color.warm));
+              () -> open(ActivityDetailFragment.create(activity.id))));
+    }
+    if (carousel) {
+      // 活动卡片沿用接口返回顺序，翻页时切换已加载的活动。
+      CardPager.show(binding.body, cards);
+    } else {
+      for (CardPager.Item card : cards) {
+        Views.card(binding.body, card.tag(), card.title(), card.detail(), card.open())
+            .setCardBackgroundColor(requireContext().getColor(R.color.warm));
+      }
     }
   }
 }

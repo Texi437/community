@@ -16,5 +16,13 @@ public final class DictionaryOption {
     return fallback;
   }
 
+  public static int indexOf(List<DictionaryOption> options, String code, String savedLabel) {
+    for (int i = 0; i < options.size(); i++) {
+      DictionaryOption option = options.get(i);
+      if (option.code.equals(code) || option.label.equals(savedLabel)) return i;
+    }
+    return -1;
+  }
+
   @Override public String toString() { return label; }
 }

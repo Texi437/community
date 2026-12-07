@@ -11,6 +11,8 @@ import com.example.neighborhood.di.AppContainer;
 import com.example.neighborhood.model.Session;
 import com.example.neighborhood.ui.MainActivity;
 import com.google.android.material.snackbar.Snackbar;
+import java.util.ArrayList;
+import java.util.List;
 
 public abstract class ScreenFragment<T> extends Fragment {
   protected FragmentScreenBinding binding;
@@ -18,12 +20,15 @@ public abstract class ScreenFragment<T> extends Fragment {
   protected AppContainer app;
   protected Session session;
   private T renderedData;
+  private final List<View> disabledWhileLoading = new ArrayList<>();
 
   protected abstract String title();
 
   protected abstract T loadData();
 
   protected abstract void render(T data);
+
+  protected void renderHeader() {}
 
   protected boolean requiresSession() {
     return true;
@@ -62,6 +67,7 @@ public abstract class ScreenFragment<T> extends Fragment {
     binding.back.setOnClickListener(v -> host().getOnBackPressedDispatcher().onBackPressed());
     binding.back.setVisibility(host().canGoBack() ? View.VISIBLE : View.GONE);
     binding.refresh.setOnClickListener(v -> refresh());
+    renderHeader();
     model.state.observe(
         getViewLifecycleOwner(),
         result -> {
@@ -72,12 +78,16 @@ public abstract class ScreenFragment<T> extends Fragment {
           binding.progress.setVisibility(result.loading ? View.VISIBLE : View.GONE);
           binding.error.setVisibility(result.error == null ? View.GONE : View.VISIBLE);
           binding.error.setText(result.error);
+          if (!result.loading) {
+            for (View control : disabledWhileLoading) control.setEnabled(true);
+            disabledWhileLoading.clear();
+          }
           if (result.data != null && result.data != renderedData) {
             renderedData = result.data;
             binding.body.removeAllViews();
             render(result.data);
           }
-          setEnabled(binding.body, !result.loading);
+          if (result.loading) disableBody(binding.body);
           if (result.message != null) {
             String message = result.message;
             result.message = null;
@@ -119,11 +129,13 @@ public abstract class ScreenFragment<T> extends Fragment {
     Views.button(binding.body, title, action);
   }
 
-  private void setEnabled(View view, boolean enabled) {
-    view.setEnabled(enabled);
-    if (view instanceof ViewGroup)
-      for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
-        setEnabled(((ViewGroup) view).getChildAt(i), enabled);
+  private void disableBody(View view) {
+    if (view.isEnabled()) {
+      view.setEnabled(false);
+      disabledWhileLoading.add(view);
+    }
+    if (view instanceof ViewGroup group)
+      for (int i = 0; i < group.getChildCount(); i++) disableBody(group.getChildAt(i));
   }
 
   @Override
@@ -131,5 +143,6 @@ public abstract class ScreenFragment<T> extends Fragment {
     super.onDestroyView();
     binding = null;
     renderedData = null;
+    disabledWhileLoading.clear();
   }
 }

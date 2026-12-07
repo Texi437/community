@@ -1,14 +1,17 @@
 package com.example.neighborhood.ui.workorder;
 
 import android.text.InputType;
-import android.widget.*;
+import android.view.View;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import com.example.neighborhood.R;
 import com.example.neighborhood.data.DraftStore;
-import com.example.neighborhood.model.WorkOrder;
-import com.example.neighborhood.model.DictionaryOption;
 import com.example.neighborhood.domain.LegacyLabels;
+import com.example.neighborhood.model.DictionaryOption;
+import com.example.neighborhood.model.WorkOrder;
 import com.example.neighborhood.ui.common.*;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import java.util.*;
 
 public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFragment.Data> {
@@ -67,7 +70,7 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
       model.form.set("request_id", UUID.randomUUID().toString());
     heading("说说遇到的问题", null);
     Views.field(binding.body, "标题", "title", "", model.form, InputType.TYPE_CLASS_TEXT);
-    Spinner category = Views.options(binding.body, "事项分类", "category", data.categories(), model.form, LegacyLabels::categoryCode);
+    if (!data.categories().isEmpty()) showCategories(data.categories());
     Views.field(binding.body, "问题地点", "location", "", model.form, InputType.TYPE_CLASS_TEXT);
     Views.field(
             binding.body,
@@ -80,7 +83,7 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
     String imagePaths = model.form.get("images");
     if (imagePaths != null && !imagePaths.isEmpty())
       Views.images(binding.body, Arrays.asList(imagePaths.split("\n")));
-    button("添加图片", () -> imagePicker.launch("image/*"));
+    button("添加图片（最多 3 张）", () -> imagePicker.launch("image/*"));
     if (imagePaths != null && !imagePaths.isEmpty())
       button(
           "移除所有图片",
@@ -96,7 +99,8 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
     button(
         "提交诉求",
         () -> {
-          if (!data.categories().contains(category.getSelectedItem())) {
+          String category = model.form.get("category");
+          if (data.categories().stream().noneMatch(option -> option.code.equals(category))) {
             message("原事项分类已停用，请重新选择");
             return;
           }
@@ -104,7 +108,7 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
           WorkOrder order = new WorkOrder();
           order.clientRequestId = values.get("request_id");
           order.title = values.get("title");
-          order.category = ((DictionaryOption) category.getSelectedItem()).code;
+          order.category = category;
           order.location = values.get("location");
           order.description = values.get("description");
           String paths = values.getOrDefault("images", "");
@@ -119,6 +123,33 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
               },
               "诉求已提交");
         });
+  }
+
+  private void showCategories(List<DictionaryOption> categories) {
+    Views.text(binding.body, "事项分类", 14, R.color.ink);
+    String saved = model.form.get("category");
+    int selected =
+        saved == null ? 0 : DictionaryOption.indexOf(categories, LegacyLabels.categoryCode(saved), saved);
+    ChipGroup choices = new ChipGroup(requireContext());
+    choices.setSingleSelection(true);
+    choices.setSelectionRequired(true);
+    for (int i = 0; i < categories.size(); i++) {
+      DictionaryOption option = categories.get(i);
+      Chip chip = new Chip(requireContext());
+      chip.setId(View.generateViewId());
+      chip.setText(option.label);
+      chip.setCheckable(true);
+      chip.setOnCheckedChangeListener(
+          (view, checked) -> {
+            if (checked) model.form.set("category", option.code);
+          });
+      choices.addView(chip);
+      if (i == selected) chip.setChecked(true);
+    }
+    binding.body.addView(choices);
+    if (selected < 0) {
+      Views.text(binding.body, "草稿中的原分类已停用，请重新选择", 14, R.color.danger);
+    }
   }
 
   @Override

@@ -7,6 +7,8 @@ import java.util.Map;
 public interface InterestRepository {
   List<DictionaryOption> topics(Session session);
 
+  Map<String, Integer> strengths(Session session);
+
   InterestProfile get(Session session);
 
   void saveInterests(Session session, Map<String, Integer> strengths);

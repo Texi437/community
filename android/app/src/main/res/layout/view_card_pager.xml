@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/cards" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:overScrollMode="never" />
+    <LinearLayout android:id="@+id/controls" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton android:id="@+id/previous"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp"
+            android:text="@string/previous_card" />
+        <TextView android:id="@+id/counter" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingHorizontal="8dp"
+            android:textColor="@color/muted" android:accessibilityLiveRegion="polite" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/next"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp"
+            android:text="@string/next_card" />
+    </LinearLayout>
+</LinearLayout>

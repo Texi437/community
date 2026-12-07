@@ -62,11 +62,13 @@ public final class WorkOrderDetailFragment extends ScreenFragment<WorkOrderDetai
   protected void render(Data data) {
     WorkOrder order = data.order();
     if (data.importedImages() != null) model.form.set("completion_images", data.importedImages());
-    heading(order.title, null);
+    heading(order.title, "提交于 " + Times.format(order.createdAt));
+    Views.card(binding.body, "当前状态", order.status.label, null, null)
+        .setCardBackgroundColor(requireContext().getColor(R.color.brand_soft));
     Views.card(
         binding.body,
-        order.status.label,
         order.category,
+        "问题信息",
         order.location + "\n" + order.description,
         null);
     Views.images(binding.body, order.imagePaths);
@@ -75,7 +77,7 @@ public final class WorkOrderDetailFragment extends ScreenFragment<WorkOrderDetai
       WorkOrder.LogEntry entry = order.timeline.get(i);
       Views.card(
           binding.body,
-          Times.format(entry.time),
+          (i == order.timeline.size() - 1 ? "最新进度 · " : "") + Times.format(entry.time),
           entry.label,
           entry.actorNickname + (entry.note.isEmpty() ? "" : "\n" + entry.note),
           null);
