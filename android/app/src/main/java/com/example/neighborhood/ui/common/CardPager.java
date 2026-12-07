@@ -1,5 +1,6 @@
 package com.example.neighborhood.ui.common;
 
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,8 +28,9 @@ public final class CardPager {
         new LinearLayoutManager(parent.getContext(), RecyclerView.HORIZONTAL, false);
     binding.cards.setLayoutManager(layout);
     binding.cards.setAdapter(new CardsAdapter(items));
-    binding.previous.setTextColor(GlassTheme.controlText(parent.getContext()));
-    binding.next.setTextColor(GlassTheme.controlText(parent.getContext()));
+    ColorStateList controlText = GlassTheme.controlText(parent.getContext());
+    binding.previous.setTextColor(controlText);
+    binding.next.setTextColor(controlText);
     binding.counter.setTextColor(parent.getContext().getColor(R.color.glass_ink));
     if (items.size() == 1) {
       binding.controls.setVisibility(View.GONE);
