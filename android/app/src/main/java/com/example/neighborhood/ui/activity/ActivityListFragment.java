@@ -95,7 +95,6 @@ public final class ActivityListFragment extends ScreenFragment<List<CommunityAct
               () -> open(ActivityDetailFragment.create(activity.id))));
     }
     if (carousel) {
-      // 活动卡片沿用接口返回顺序，翻页时切换已加载的活动。
       CardPager.show(binding.body, cards);
     } else {
       for (CardPager.Item card : cards) {

@@ -61,7 +61,7 @@ public final class HomeFragment extends ScreenFragment<List<WorkOrder>> {
         () -> open(ActivityListFragment.create("all")));
     binding.scroll.setOnScrollChangeListener(
         (NestedScrollView.OnScrollChangeListener) (view, x, y, previousX, previousY) -> {
-          // 卡片随页面滚动时，毛玻璃重新采样下方的园景。
+          // 滚动后按新位置重绘毛玻璃。
           for (int i = 0; i < header.getChildCount(); i++) header.getChildAt(i).invalidate();
         });
   }

@@ -5,7 +5,6 @@ import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
-/** A sharp garden outside each pane and a spatially aligned, soft garden inside it. */
 public final class GardenGlass {
   public static final int GLASS_TINT = 0x83305653;
   public static final int NAV_TINT = 0xA4214546;
@@ -52,6 +51,7 @@ public final class GardenGlass {
       target.getLocationInWindow(location);
       float scale = Math.max(w / (float) garden.getWidth(), h / (float) garden.getHeight());
       float iw = garden.getWidth() * scale, ih = garden.getHeight() * scale;
+      // 换算到当前视图坐标，让模糊图与底图对齐。
       float x = (w - iw) / 2 + origin[0] - location[0];
       float y = (h - ih) / 2 + origin[1] - location[1];
       image.set(x, y, x + iw, y + ih);

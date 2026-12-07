@@ -66,7 +66,7 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
 
     WorkOrderListContentBinding content =
         WorkOrderListContentBinding.inflate(getLayoutInflater(), binding.body, true);
-    // 刷新列表或从详情返回时，恢复上次的关键词和状态选项。
+    // 返回或刷新时恢复筛选条件。
     SearchView search = content.orderSearch;
     search.setQuery(model.form.get(QUERY), false);
 
@@ -81,7 +81,7 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
 
     Runnable applyFilters =
         () -> {
-          // “全部状态”占第 0 项，后续选项比枚举下标大 1。
+          // 第 0 项是“全部状态”，其余项对应状态枚举。
           int position = filter.getSelectedItemPosition();
           WorkOrder.Status status = position <= 0 ? null : statuses[position - 1];
           renderOrders(content.orderResults, orders, status, search.getQuery().toString());
@@ -117,7 +117,6 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
 
   private void renderOrders(
       LinearLayout list, List<WorkOrder> orders, WorkOrder.Status status, String query) {
-    // 在已加载的工单中同时筛选状态和关键词。关键词可匹配标题或地点。
     String term = query.trim().toLowerCase(Locale.ROOT);
     List<CardPager.Item> cards = new ArrayList<>();
     for (WorkOrder order : orders) {

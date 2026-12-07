@@ -19,7 +19,7 @@ public final class CardPager {
 
   private CardPager() {}
 
-  /** 横向显示一组卡片。列表为空时由调用方显示提示。 */
+  /** 调用方先处理空列表。 */
   public static void show(LinearLayout parent, List<Item> items) {
     ViewCardPagerBinding binding =
         ViewCardPagerBinding.inflate(LayoutInflater.from(parent.getContext()), parent, true);
@@ -41,7 +41,7 @@ public final class CardPager {
     binding.next.setOnClickListener(
         view -> binding.cards.smoothScrollToPosition(
             Math.min(items.size() - 1, position(layout, snap) + 1)));
-    // 滑动和按钮翻页结束后，按停靠的卡片更新页码和按钮状态。
+    // 卡片停稳后再更新页码。
     binding.cards.addOnScrollListener(
         new RecyclerView.OnScrollListener() {
           @Override

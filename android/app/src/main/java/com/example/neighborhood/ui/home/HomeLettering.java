@@ -10,7 +10,6 @@ import android.text.Spanned;
 import android.text.style.ReplacementSpan;
 import androidx.core.graphics.PathParser;
 
-/** 有完整字形的标题使用原手写样式。 */
 public final class HomeLettering extends ReplacementSpan {
   private final Path strokes;
   private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -25,7 +24,7 @@ public final class HomeLettering extends ReplacementSpan {
   }
 
   public static CharSequence style(String title) {
-    // 先检查整句话的字形，避免把手写字和系统字形拼在一起。
+    // 缺一个手写字形，整句就用系统字体。
     for (int i = 0; i < title.length(); i++) {
       char character = title.charAt(i);
       if (!Character.isWhitespace(character) && strokesFor(character) == null) return title;
