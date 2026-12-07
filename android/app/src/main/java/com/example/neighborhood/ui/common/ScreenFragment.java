@@ -1,11 +1,14 @@
 package com.example.neighborhood.ui.common;
 
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.*;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.*;
 import com.example.neighborhood.NeighborhoodApp;
+import com.example.neighborhood.R;
 import com.example.neighborhood.databinding.FragmentScreenBinding;
 import com.example.neighborhood.di.AppContainer;
 import com.example.neighborhood.model.Session;
@@ -30,6 +33,10 @@ public abstract class ScreenFragment<T> extends Fragment {
 
   protected void renderHeader() {}
 
+  protected @DrawableRes int backdrop() {
+    return 0;
+  }
+
   protected boolean requiresSession() {
     return true;
   }
@@ -47,6 +54,15 @@ public abstract class ScreenFragment<T> extends Fragment {
     if (requiresSession() && session == null) {
       host().showLogin();
       return;
+    }
+    int backdrop = backdrop();
+    host().showBackdrop(backdrop);
+    if (backdrop != 0) {
+      int ink = requireContext().getColor(R.color.glass_ink);
+      binding.toolbarTitle.setTextColor(ink);
+      binding.refresh.setTextColor(ink);
+      binding.back.setImageTintList(ColorStateList.valueOf(ink));
+      binding.error.setTextColor(ink);
     }
     model =
         new ViewModelProvider(

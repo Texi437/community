@@ -8,9 +8,11 @@ import android.widget.Spinner;
 import androidx.appcompat.widget.SearchView;
 import com.example.neighborhood.R;
 import com.example.neighborhood.databinding.WorkOrderListContentBinding;
+import com.example.neighborhood.domain.LegacyLabels;
 import com.example.neighborhood.model.Session;
 import com.example.neighborhood.model.WorkOrder;
 import com.example.neighborhood.ui.common.CardPager;
+import com.example.neighborhood.ui.common.GlassTheme;
 import com.example.neighborhood.ui.common.ScreenFragment;
 import com.example.neighborhood.ui.common.Times;
 import com.example.neighborhood.ui.common.Views;
@@ -40,6 +42,11 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
   }
 
   @Override
+  protected int backdrop() {
+    return workspace() ? 0 : R.drawable.community_problem;
+  }
+
+  @Override
   protected List<WorkOrder> loadData() {
     return app.workOrders.list(session, workspace());
   }
@@ -50,9 +57,11 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
       heading(title(), null);
     } else {
       binding.toolbarTitle.setText(null);
-      Views.photoHeader(binding.body, R.drawable.community_problem, title());
+      GlassTheme.heading(binding.body, getString(R.string.greeting, session.nickname), 23);
+      GlassTheme.heading(binding.body, getString(R.string.order_support_heading), 30);
       if (session.role == Session.Role.RESIDENT)
-        button("＋ 新建报事", () -> open(new WorkOrderFormFragment()));
+        button(getString(R.string.order_quick_report), () -> open(WorkOrderFormFragment.forCategory("FACILITY")));
+      GlassTheme.heading(binding.body, title(), 24);
     }
 
     WorkOrderListContentBinding content =
@@ -103,6 +112,7 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
             return true;
           }
         });
+    applyFilters.run();
   }
 
   private void renderOrders(
@@ -121,6 +131,7 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
               order.status.label,
               order.title,
               detail,
+              orderArtwork(order.category),
               () -> open(WorkOrderDetailFragment.create(order.id))));
     }
     list.removeAllViews();
@@ -132,5 +143,14 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
     } else {
       CardPager.show(list, cards);
     }
+  }
+
+  private static int orderArtwork(String category) {
+    // 列表使用分类配图，工单的现场附件在详情页展示。
+    return switch (LegacyLabels.categoryCode(category)) {
+      case "FACILITY" -> R.drawable.order_pipe;
+      case "ENVIRONMENT" -> R.drawable.order_tree;
+      default -> category.contains("绿化") ? R.drawable.order_tree : R.drawable.community_problem;
+    };
   }
 }

@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.PagerSnapHelper;
@@ -14,7 +15,7 @@ import com.example.neighborhood.databinding.ViewCardPagerBinding;
 import java.util.List;
 
 public final class CardPager {
-  public record Item(String tag, String title, String detail, Runnable open) {}
+  public record Item(String tag, String title, String detail, @DrawableRes int image, Runnable open) {}
 
   private CardPager() {}
 
@@ -26,6 +27,9 @@ public final class CardPager {
         new LinearLayoutManager(parent.getContext(), RecyclerView.HORIZONTAL, false);
     binding.cards.setLayoutManager(layout);
     binding.cards.setAdapter(new CardsAdapter(items));
+    binding.previous.setTextColor(GlassTheme.controlText(parent.getContext()));
+    binding.next.setTextColor(GlassTheme.controlText(parent.getContext()));
+    binding.counter.setTextColor(parent.getContext().getColor(R.color.glass_ink));
     if (items.size() == 1) {
       binding.controls.setVisibility(View.GONE);
       return;
@@ -79,6 +83,7 @@ public final class CardPager {
     public void onBindViewHolder(@NonNull CardHolder holder, int position) {
       Item item = items.get(position);
       Views.bindCard(holder.binding, item.tag(), item.title(), item.detail(), item.open());
+      GlassTheme.decorate(holder.binding, item.image());
     }
 
     @Override

@@ -8,4 +8,9 @@
     <color name="line">#dde4dc</color>
     <color name="warm">#f8efda</color>
     <color name="danger">#b54335</color>
+    <color name="glass_ink">#ffffff</color>
+    <color name="glass_muted">#e1eee8</color>
+    <color name="glass_surface">#b3304853</color>
+    <color name="glass_stroke">#66ffffff</color>
+    <color name="glass_disabled">#99e1eee8</color>
 </resources>

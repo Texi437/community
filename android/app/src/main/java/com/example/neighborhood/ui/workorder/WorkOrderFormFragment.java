@@ -1,5 +1,6 @@
 package com.example.neighborhood.ui.workorder;
 
+import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import androidx.activity.result.ActivityResultLauncher;
@@ -15,6 +16,8 @@ import com.google.android.material.chip.ChipGroup;
 import java.util.*;
 
 public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFragment.Data> {
+  private static final String INITIAL_CATEGORY = "_initial_category";
+
   record Data(DraftStore.Draft draft, List<DictionaryOption> categories, String error) {}
   private final ActivityResultLauncher<String> imagePicker =
       registerForActivityResult(
@@ -39,6 +42,14 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
                 },
                 "图片已添加");
           });
+
+  public static WorkOrderFormFragment forCategory(String code) {
+    WorkOrderFormFragment fragment = new WorkOrderFormFragment();
+    Bundle args = new Bundle();
+    args.putString(INITIAL_CATEGORY, code);
+    fragment.setArguments(args);
+    return fragment;
+  }
 
   @Override
   protected String title() {
@@ -128,8 +139,14 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
   private void showCategories(List<DictionaryOption> categories) {
     Views.text(binding.body, "事项分类", 14, R.color.ink);
     String saved = model.form.get("category");
-    int selected =
-        saved == null ? 0 : DictionaryOption.indexOf(categories, LegacyLabels.categoryCode(saved), saved);
+    int selected;
+    if (saved == null) {
+      Bundle args = getArguments();
+      String requestedCode = args == null ? "" : args.getString(INITIAL_CATEGORY, "");
+      selected = Math.max(0, DictionaryOption.indexOf(categories, requestedCode, requestedCode));
+    } else {
+      selected = DictionaryOption.indexOf(categories, LegacyLabels.categoryCode(saved), saved);
+    }
     ChipGroup choices = new ChipGroup(requireContext());
     choices.setSingleSelection(true);
     choices.setSelectionRequired(true);

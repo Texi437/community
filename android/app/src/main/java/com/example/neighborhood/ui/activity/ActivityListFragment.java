@@ -4,6 +4,7 @@ import android.os.Bundle;
 import com.example.neighborhood.R;
 import com.example.neighborhood.model.CommunityActivity;
 import com.example.neighborhood.ui.common.CardPager;
+import com.example.neighborhood.ui.common.GlassTheme;
 import com.example.neighborhood.ui.common.ScreenFragment;
 import com.example.neighborhood.ui.common.Times;
 import com.example.neighborhood.ui.common.Views;
@@ -45,13 +46,18 @@ public final class ActivityListFragment extends ScreenFragment<List<CommunityAct
   }
 
   @Override
+  protected int backdrop() {
+    return scope().equals("all") ? R.drawable.community_activity : 0;
+  }
+
+  @Override
   protected void render(List<CommunityActivity> activities) {
     String scope = scope();
     boolean carousel = scope.equals("all");
     if (carousel) {
       binding.toolbarTitle.setText(null);
-      Views.photoHeader(binding.body, R.drawable.community_activity, title());
-      Views.card(binding.body, null, "发现活动机会", null, () -> open(new OpportunityFragment()));
+      GlassTheme.sectionHeading(binding.body, title());
+      GlassTheme.card(binding.body, null, "发现活动机会", null, () -> open(new OpportunityFragment()));
       button("＋ 发起活动", () -> open(new ActivityFormFragment()));
     } else {
       heading(title(), null);
@@ -85,6 +91,7 @@ public final class ActivityListFragment extends ScreenFragment<List<CommunityAct
               activity.topic + " · " + status,
               activity.title,
               detail,
+              ActivityArtwork.cover(activity),
               () -> open(ActivityDetailFragment.create(activity.id))));
     }
     if (carousel) {
