@@ -21,4 +21,6 @@ public interface InterestRepository {
       int version);
 
   List<Opportunity> opportunities(Session session);
+
+  RecommendationPreview previewRecommendations(Session session, Map<String, Integer> strengths);
 }

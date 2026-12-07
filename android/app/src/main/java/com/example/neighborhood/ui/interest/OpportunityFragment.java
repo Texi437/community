@@ -1,28 +1,60 @@
 package com.example.neighborhood.ui.interest;
 
+import android.os.Bundle;
 import com.example.neighborhood.model.*;
 import com.example.neighborhood.ui.activity.ActivityFormFragment;
 import com.example.neighborhood.ui.common.*;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class OpportunityFragment extends ScreenFragment<OpportunityFragment.Data> {
-  record Data(List<Opportunity> opportunities, List<Venue> venues) {}
+  private static final String PREVIEW_STRENGTHS = "previewStrengths";
+
+  record Data(List<Opportunity> opportunities, List<Venue> venues, RecommendationPreview.Mode mode) {}
+
+  static OpportunityFragment preview(Map<String, Integer> strengths) {
+    Bundle ratings = new Bundle();
+    for (Map.Entry<String, Integer> entry : strengths.entrySet())
+      ratings.putInt(entry.getKey(), entry.getValue());
+    Bundle args = new Bundle();
+    args.putBundle(PREVIEW_STRENGTHS, ratings);
+    OpportunityFragment fragment = new OpportunityFragment();
+    fragment.setArguments(args);
+    return fragment;
+  }
 
   @Override
   protected String title() {
-    return "发现共同兴趣";
+    return previewStrengths() == null ? "发现共同兴趣" : "活动推荐预览";
   }
 
   @Override
   protected Data loadData() {
-    return new Data(app.interests.opportunities(session), app.activities.venues());
+    Bundle ratings = previewStrengths();
+    if (ratings == null)
+      return new Data(app.interests.opportunities(session), app.activities.venues(), null);
+
+    Map<String, Integer> strengths = new LinkedHashMap<>();
+    for (String topic : ratings.keySet()) strengths.put(topic, ratings.getInt(topic));
+    RecommendationPreview preview = app.interests.previewRecommendations(session, strengths);
+    return new Data(preview.recommendations(), app.activities.venues(), preview.mode());
+  }
+
+  private Bundle previewStrengths() {
+    Bundle args = getArguments();
+    return args == null ? null : args.getBundle(PREVIEW_STRENGTHS);
   }
 
   @Override
   protected void render(Data data) {
     List<Opportunity> opportunities = data.opportunities();
-    heading("和邻居一起做喜欢的事", null);
-    Views.card(binding.body, "", "更新兴趣与时间", null, () -> open(new InterestFragment()));
+    if (data.mode() == null) {
+      heading("和邻居一起做喜欢的事", null);
+      Views.card(binding.body, "", "更新兴趣与时间", null, () -> open(new InterestFragment()));
+    } else {
+      heading(data.mode() == RecommendationPreview.Mode.FCM ? "FCM 推荐排序" : "规则推荐排序", null);
+    }
     if (opportunities.isEmpty())
       Views.card(
           binding.body, "", "暂时没有合适的建议", "你也可以自主发起活动", () -> open(new ActivityFormFragment()));

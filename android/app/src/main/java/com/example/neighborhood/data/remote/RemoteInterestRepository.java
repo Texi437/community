@@ -47,10 +47,7 @@ public final class RemoteInterestRepository implements InterestRepository {
 
   @Override
   public void saveInterests(Session session, Map<String, Integer> strengths) {
-    Map<String, Integer> codes = new LinkedHashMap<>();
-    for (Map.Entry<String, Integer> entry : strengths.entrySet())
-      codes.put(topicCode(entry.getKey()), entry.getValue());
-    api.send("PUT", "/api/users/me/interests", body("strengths", codes), session);
+    api.send("PUT", "/api/users/me/interests", strengthsBody(strengths), session);
   }
 
   @Override
@@ -80,14 +77,39 @@ public final class RemoteInterestRepository implements InterestRepository {
 
   @Override
   public List<Opportunity> opportunities(Session session) {
-    List<Opportunity> result = new ArrayList<>();
     List<DictionaryOption> topics = topics(session);
-    for (JsonElement item : api.get("/api/activity-opportunities", session).getAsJsonArray()) {
+    JsonArray recommendations = api.get("/api/activity-opportunities", session).getAsJsonArray();
+    return parseOpportunities(recommendations, topics);
+  }
+
+  @Override
+  public RecommendationPreview previewRecommendations(
+      Session session, Map<String, Integer> strengths) {
+    JsonObject preview =
+        api.send("POST", "/api/fcm/recommendations", strengthsBody(strengths), session)
+            .getAsJsonObject();
+    return new RecommendationPreview(
+        RecommendationPreview.Mode.valueOf(text(preview, "mode")),
+        parseOpportunities(preview.getAsJsonArray("recommendations"), topics(session)));
+  }
+
+  private static JsonObject strengthsBody(Map<String, Integer> strengths) {
+    Map<String, Integer> codes = new LinkedHashMap<>();
+    for (Map.Entry<String, Integer> entry : strengths.entrySet())
+      codes.put(topicCode(entry.getKey()), entry.getValue());
+    return body("strengths", codes);
+  }
+
+  private static List<Opportunity> parseOpportunities(
+      JsonArray recommendations, List<DictionaryOption> topics) {
+    List<Opportunity> result = new ArrayList<>();
+    for (JsonElement item : recommendations) {
       JsonObject value = item.getAsJsonObject();
       Opportunity opportunity = new Opportunity();
       opportunity.title = text(value, "title");
       opportunity.topicCode = text(value, "topicCode");
-      opportunity.topic = DictionaryOption.label(topics, text(value, "topicCode"), topic(text(value, "topicCode")));
+      opportunity.topic =
+          DictionaryOption.label(topics, opportunity.topicCode, topic(opportunity.topicCode));
       opportunity.reason = text(value, "reason");
       opportunity.venueId = text(value, "venueId");
       opportunity.time = new TimeWindow(time(value, "startsAt"), time(value, "endsAt"));

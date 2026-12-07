@@ -49,13 +49,21 @@ public final class InterestFragment extends ScreenFragment<InterestFragment.Data
     button(
         "保存兴趣",
         () -> {
-          Map<String, Integer> strengths = new LinkedHashMap<>();
-          for (Map.Entry<String, Spinner> entry : fields.entrySet())
-            if (entry.getValue().getSelectedItemPosition() > 0)
-              strengths.put(entry.getKey(), entry.getValue().getSelectedItemPosition() - 1);
+          Map<String, Integer> strengths = selectedStrengths(fields);
           submit(() -> app.interests.saveInterests(session, strengths), "兴趣已保存");
         });
+    button("预览活动推荐", () -> open(OpportunityFragment.preview(selectedStrengths(fields))));
     Views.card(binding.body, "近期安排", "参加意愿与空闲时间", null, () -> open(new AvailabilityFragment()));
     Views.card(binding.body, "", "发现共同兴趣", null, () -> open(new OpportunityFragment()));
+  }
+
+  private static Map<String, Integer> selectedStrengths(Map<String, Spinner> fields) {
+    Map<String, Integer> strengths = new LinkedHashMap<>();
+    // “未填写”省略该主题，“不感兴趣”按 0 提交。
+    for (Map.Entry<String, Spinner> entry : fields.entrySet()) {
+      int selection = entry.getValue().getSelectedItemPosition();
+      if (selection > 0) strengths.put(entry.getKey(), selection - 1);
+    }
+    return strengths;
   }
 }
