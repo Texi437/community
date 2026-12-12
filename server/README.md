@@ -26,3 +26,9 @@ pom.xml           IntelliJ IDEA 的 Maven 工作区入口
 后端启动后会从已保存的兴趣评分训练 FCM，用于活动主题同分时的排序。已认证居民可以通过 `POST /api/fcm/recommendations` 预览一组 `strengths` 评分的推荐结果。运行 `.\scripts\maven.ps1 test` 可检查评分保存、推荐预览和聚类边界。
 
 数据库、上传图片和本机生成的账号密码分别保存在 `.runtime/` 与 `.local/`，均不提交 Git。数据库结构和数据初始化通过脚本在接收方电脑生成，不随源码携带本机数据库或密码。
+
+## 工单处置建议
+
+管理员和被指派的工作人员可通过 `GET /api/work-orders/{id}/recommendations` 查看三条处置建议。后端在本地检索历史案例和方案正文，按匹配程度排序。工作人员确认实际处理情况后，沿用原有流程办结。
+
+模型、词表和检索索引位于 `backend/src/main/resources/matching/`，随 Maven 构建打包。接口权限、返回字段与排序规则见[工单处置建议设计](docs/工单处置建议设计.md)。

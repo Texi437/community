@@ -1,6 +1,7 @@
 package cn.linli.workorder;
 
 import cn.linli.auth.AuthenticatedUser;
+import cn.linli.workorder.matching.HandlingPlanMatcher;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -42,6 +43,12 @@ public class WorkOrderController {
     public List<Staff> staff(@AuthenticationPrincipal AuthenticatedUser user) { return service.staff(user); }
     @GetMapping("/{id}")
     public Detail detail(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable UUID id) { return service.detail(user,id.toString()); }
+    @GetMapping("/{id}/recommendations")
+    public HandlingPlanMatcher.Result recommendations(@AuthenticationPrincipal AuthenticatedUser user,
+                                                     @PathVariable UUID id) {
+        return service.recommendations(user, id.toString());
+    }
+
     @PostMapping("/{id}/assign")
     public Detail assign(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable UUID id,@Valid @RequestBody Assign data) { return service.assign(user,id.toString(),data); }
     @PostMapping("/{id}/reject")

@@ -1,6 +1,7 @@
 package cn.linli.workorder;
 
 import cn.linli.auth.AuthenticatedUser;
+import cn.linli.workorder.matching.HandlingPlanMatcher;
 import cn.linli.common.ApiException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -16,7 +17,13 @@ import static cn.linli.common.DatabaseValues.pageOffset;
 public class WorkOrderService {
     private final WorkOrderMapper mapper;
     private final ImageStorage storage;
-    public WorkOrderService(WorkOrderMapper mapper, ImageStorage storage) { this.mapper=mapper; this.storage=storage; }
+    private final HandlingPlanMatcher matcher;
+
+    public WorkOrderService(WorkOrderMapper mapper, ImageStorage storage, HandlingPlanMatcher matcher) {
+        this.mapper = mapper;
+        this.storage = storage;
+        this.matcher = matcher;
+    }
 
     @Transactional
     public Detail create(AuthenticatedUser user, Create data, List<MultipartFile> images) {
@@ -42,6 +49,12 @@ public class WorkOrderService {
         var attachments=mapper.assets(id).stream().map(a -> new Attachment(a.id(),a.contentType(),a.byteSize(),
             "/api/work-orders/"+id+"/attachments/"+a.id())).toList();
         return new Detail(order,mapper.logs(id),attachments);
+    }
+
+    public HandlingPlanMatcher.Result recommendations(AuthenticatedUser user, String id) {
+        if (!"ADMIN".equals(user.role())) { requireRole(user, "STAFF"); }
+        Order order = readable(user, id);
+        return matcher.match(order.title(), order.description());
     }
 
     public List<Staff> staff(AuthenticatedUser user) { requireRole(user,"ADMIN"); return mapper.staff(); }
