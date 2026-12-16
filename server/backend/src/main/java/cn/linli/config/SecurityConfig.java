@@ -45,6 +45,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/activities/{id}/review").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/activities", "/api/activities/{id}/cancel", "/api/activities/{id}/end", "/api/activities/{id}/enroll", "/api/activities/{id}/withdraw").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/work-orders/assist").hasRole("RESIDENT")
                 .requestMatchers("/api/work-orders", "/api/work-orders/**").hasAnyRole("RESIDENT", "STAFF", "ADMIN")
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors

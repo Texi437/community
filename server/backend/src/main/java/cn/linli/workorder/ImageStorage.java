@@ -26,8 +26,44 @@ public class ImageStorage {
     }
 
     public FileAsset store(String orderId, MultipartFile upload) {
-        if (upload.isEmpty() || upload.getSize() > MAX_BYTES) { throw invalid("图片不能为空，且不得超过5MiB"); }
+        validateSize(upload);
         if (!TransactionSynchronizationManager.isSynchronizationActive()) { throw new IllegalStateException("Image writes require a transaction"); }
+        var image = decode(upload);
+        byte[] normalized = image.bytes();
+        String format = image.format();
+        String id = UUID.randomUUID().toString();
+        String key = id + (format.equals("png") ? ".png" : ".jpg");
+        Path target = resolve(key);
+        try {
+            Files.createDirectories(root);
+            Files.createFile(target);
+        } catch (IOException ex) { throw unavailable(); }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    try { Files.deleteIfExists(target); }
+                    catch (IOException ex) { LoggerFactory.getLogger(ImageStorage.class).error("Could not clean rolled-back attachment {}", id); }
+                }
+            }
+        });
+        try { Files.write(target, normalized, StandardOpenOption.WRITE); }
+        catch (IOException ex) { throw unavailable(); }
+        return new FileAsset(id, orderId, key, format.equals("png") ? "image/png" : "image/jpeg", normalized.length);
+    }
+
+    record Picture(String format, byte[] bytes) {}
+
+    // 填单预览只需解码校验，正式提交时才写入附件目录。
+    static Picture normalize(MultipartFile upload) {
+        validateSize(upload);
+        return decode(upload);
+    }
+
+    private static void validateSize(MultipartFile upload) {
+        if (upload.isEmpty() || upload.getSize() > MAX_BYTES) { throw invalid("图片不能为空，且不得超过5MiB"); }
+    }
+
+    private static Picture decode(MultipartFile upload) {
         byte[] normalized;
         String format;
         try (var input = new MemoryCacheImageInputStream(upload.getInputStream())) {
@@ -50,24 +86,7 @@ public class ImageStorage {
             } finally { reader.dispose(); }
         } catch (IOException ex) { throw invalid("图片损坏或无法读取"); }
         if (normalized.length > MAX_BYTES) { throw invalid("规范化后的图片超过5MiB，请压缩后重试"); }
-        String id = UUID.randomUUID().toString();
-        String key = id + (format.equals("png") ? ".png" : ".jpg");
-        Path target = resolve(key);
-        try {
-            Files.createDirectories(root);
-            Files.createFile(target);
-        } catch (IOException ex) { throw unavailable(); }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    try { Files.deleteIfExists(target); }
-                    catch (IOException ex) { LoggerFactory.getLogger(ImageStorage.class).error("Could not clean rolled-back attachment {}", id); }
-                }
-            }
-        });
-        try { Files.write(target, normalized, StandardOpenOption.WRITE); }
-        catch (IOException ex) { throw unavailable(); }
-        return new FileAsset(id, orderId, key, format.equals("png") ? "image/png" : "image/jpeg", normalized.length);
+        return new Picture(format, normalized);
     }
 
     public byte[] read(FileAsset asset) {

@@ -11,6 +11,8 @@ public interface WorkOrderRepository {
 
   WorkOrder get(Session session, String id);
 
+  WorkOrderPreview preview(Session session, String text, String speech, List<String> images);
+
   String create(Session session, WorkOrder input);
 
   void transition(

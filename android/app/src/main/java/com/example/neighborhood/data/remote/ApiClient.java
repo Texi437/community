@@ -87,7 +87,8 @@ public final class ApiClient {
       if (Thread.currentThread().isInterrupted()) throw new IOException("请求已取消");
       connection = (HttpURLConnection) new URL(baseUrl + path).openConnection();
       connection.setConnectTimeout(10000);
-      connection.setReadTimeout(15000);
+      // 辅助填单的推理上限为 58 秒，另留传输时间。
+      connection.setReadTimeout(path.equals("/api/work-orders/assist") ? 65000 : 15000);
       connection.setInstanceFollowRedirects(false);
       connection.setRequestMethod(method);
       connection.setRequestProperty("Accept", target == null ? "application/json" : "image/*");

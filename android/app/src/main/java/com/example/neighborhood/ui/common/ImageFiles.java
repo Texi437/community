@@ -5,10 +5,19 @@ import android.graphics.*;
 import android.net.Uri;
 import androidx.exifinterface.media.ExifInterface;
 import java.io.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 public final class ImageFiles {
   private ImageFiles() {}
+
+  public static List<String> paths(String saved) {
+    return saved == null || saved.isEmpty()
+        ? new ArrayList<>()
+        : new ArrayList<>(Arrays.asList(saved.split("\n")));
+  }
 
   public static String importImage(Context context, Uri uri) {
     try {

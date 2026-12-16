@@ -8,7 +8,7 @@ import com.google.gson.*;
 import java.time.Instant;
 
 final class ApiValues {
-  private static final Gson GSON = new Gson();
+  static final Gson GSON = new Gson();
   private ApiValues() {}
 
   static JsonObject body(Object... values) {

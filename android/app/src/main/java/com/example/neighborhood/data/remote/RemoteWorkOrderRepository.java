@@ -73,6 +73,13 @@ public final class RemoteWorkOrderRepository implements WorkOrderRepository {
   }
 
   @Override
+  public WorkOrderPreview preview(Session session, String text, String speech, List<String> images) {
+    JsonElement result = api.upload(
+        "/api/work-orders/assist", body("text", text, "speech", speech), images, session);
+    return GSON.fromJson(result, WorkOrderPreview.class);
+  }
+
+  @Override
   public String create(Session session, WorkOrder input) {
     if (input.clientRequestId == null) input.clientRequestId = UUID.randomUUID().toString();
     JsonObject response =
