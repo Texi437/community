@@ -5,7 +5,7 @@ Spring Boot / Java 17 后端，使用 MyBatis 访问 MySQL。完整环境安装�
 ```text
 backend/src/main/  Java 业务代码与运行配置
 backend/pom.xml   后端构建与依赖
-database/         V001–V007 迁移、中文结构与阶段数据
+database/         V001–V013 迁移、中文结构与阶段数据
 scripts/          安装、初始化、迁移、构建、启停和健康检查
 pom.xml           IntelliJ IDEA 的 Maven 工作区入口
 ```

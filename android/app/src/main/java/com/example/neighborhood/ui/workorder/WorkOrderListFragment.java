@@ -1,28 +1,30 @@
 package com.example.neighborhood.ui.workorder;
 
 import android.os.Bundle;
-import android.view.View;
-import android.widget.AdapterView;
-import android.widget.LinearLayout;
 import android.widget.Spinner;
-import androidx.appcompat.widget.SearchView;
-import com.example.neighborhood.R;
-import com.example.neighborhood.databinding.WorkOrderListContentBinding;
-import com.example.neighborhood.domain.LegacyLabels;
 import com.example.neighborhood.model.Session;
 import com.example.neighborhood.model.WorkOrder;
-import com.example.neighborhood.ui.common.CardPager;
-import com.example.neighborhood.ui.common.GlassTheme;
-import com.example.neighborhood.ui.common.ScreenFragment;
-import com.example.neighborhood.ui.common.Times;
-import com.example.neighborhood.ui.common.Views;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import com.example.neighborhood.ui.common.*;
+import com.example.neighborhood.ui.home.HomeNavigation;
+import java.util.*;
 
 public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>> {
-  private static final String QUERY = "order_query";
-  private static final String STATUS_POSITION = "order_status_position";
+  private HomeNavigation navigation;
+
+  @Override
+  public void onStart() {
+    super.onStart();
+    if (!workspace() && session != null) {
+      navigation = HomeNavigation.attach(requireActivity(), backgroundResource());
+    }
+  }
+
+  @Override
+  public void onStop() {
+    if (navigation != null) navigation.restore();
+    navigation = null;
+    super.onStop();
+  }
 
   public static WorkOrderListFragment create(boolean workspace) {
     WorkOrderListFragment fragment = new WorkOrderListFragment();
@@ -42,114 +44,48 @@ public final class WorkOrderListFragment extends ScreenFragment<List<WorkOrder>>
   }
 
   @Override
-  protected int backdrop() {
-    return workspace() ? 0 : R.drawable.community_problem;
-  }
-
-  @Override
   protected List<WorkOrder> loadData() {
     return app.workOrders.list(session, workspace());
   }
 
   @Override
   protected void render(List<WorkOrder> orders) {
-    if (workspace()) {
-      heading(title(), null);
-    } else {
-      binding.toolbarTitle.setText(null);
-      GlassTheme.heading(binding.body, getString(R.string.greeting, session.nickname), 23);
-      GlassTheme.heading(binding.body, getString(R.string.order_support_heading), 30);
-      if (session.role == Session.Role.RESIDENT)
-        button(getString(R.string.order_quick_report), () -> open(WorkOrderFormFragment.forCategory("FACILITY")));
-      GlassTheme.heading(binding.body, title(), 24);
+    if (!workspace()) {
+      ((android.view.View) binding.toolbarTitle.getParent()).setVisibility(android.view.View.GONE);
+      binding.getRoot().setBackgroundColor(android.graphics.Color.TRANSPARENT);
+      new OrdersDashboard(binding.body, session.nickname, orders,
+          session.role == Session.Role.RESIDENT
+              ? () -> open(WorkOrderFormFragment.forCategory("FACILITY")) : null,
+          order -> open(WorkOrderDetailFragment.create(order.id)));
+      return;
     }
-
-    WorkOrderListContentBinding content =
-        WorkOrderListContentBinding.inflate(getLayoutInflater(), binding.body, true);
-    // 返回或刷新时恢复筛选条件。
-    SearchView search = content.orderSearch;
-    search.setQuery(model.form.get(QUERY), false);
-
-    WorkOrder.Status[] statuses = WorkOrder.Status.values();
+    heading(title(), "查看并处理职责范围内的事项");
     List<String> labels = new ArrayList<>();
-    labels.add(getString(R.string.work_order_status_all));
-    for (WorkOrder.Status status : statuses) labels.add(status.label);
-    Spinner filter = content.orderStatus;
-    Views.setSpinnerItems(filter, labels);
-    Integer savedPosition = model.form.get(STATUS_POSITION);
-    if (savedPosition != null) filter.setSelection(savedPosition);
-
-    Runnable applyFilters =
-        () -> {
-          // 第 0 项是“全部状态”，其余项对应状态枚举。
-          int position = filter.getSelectedItemPosition();
-          WorkOrder.Status status = position <= 0 ? null : statuses[position - 1];
-          renderOrders(content.orderResults, orders, status, search.getQuery().toString());
-        };
+    labels.add("全部状态");
+    for (WorkOrder.Status status : WorkOrder.Status.values()) labels.add(status.label);
+    Spinner filter = Views.spinner(binding.body, "筛选", labels);
+    android.widget.LinearLayout list = new android.widget.LinearLayout(requireContext());
+    list.setOrientation(android.widget.LinearLayout.VERTICAL);
+    binding.body.addView(list);
+    Integer saved = model.form.get("order_status_position");
+    if (saved != null) filter.setSelection(saved);
     filter.setOnItemSelectedListener(
-        new AdapterView.OnItemSelectedListener() {
-          @Override
-          public void onNothingSelected(AdapterView<?> parent) {}
+        new android.widget.AdapterView.OnItemSelectedListener() {
+          public void onNothingSelected(android.widget.AdapterView<?> parent) {}
 
-          @Override
-          public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-            model.form.set(STATUS_POSITION, position);
-            applyFilters.run();
+          public void onItemSelected(
+              android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+            model.form.set("order_status_position", position);
+            list.removeAllViews();
+            int count = 0;
+            // 第 0 项为全部状态，其余项按状态枚举排列。
+            for (WorkOrder order : orders)
+              if (position == 0 || order.status.ordinal() == position - 1) {
+                CommunityCards.order(list, order, () -> open(WorkOrderDetailFragment.create(order.id)));
+                count++;
+              }
+            if (count == 0) Views.card(list, "", "暂无相关工单", null, null);
           }
         });
-    search.setOnQueryTextListener(
-        new SearchView.OnQueryTextListener() {
-          @Override
-          public boolean onQueryTextSubmit(String query) {
-            search.clearFocus();
-            return true;
-          }
-
-          @Override
-          public boolean onQueryTextChange(String query) {
-            model.form.set(QUERY, query);
-            applyFilters.run();
-            return true;
-          }
-        });
-    applyFilters.run();
-  }
-
-  private void renderOrders(
-      LinearLayout list, List<WorkOrder> orders, WorkOrder.Status status, String query) {
-    String term = query.trim().toLowerCase(Locale.ROOT);
-    List<CardPager.Item> cards = new ArrayList<>();
-    for (WorkOrder order : orders) {
-      if (status != null && status != order.status) continue;
-      if (!order.title.toLowerCase(Locale.ROOT).contains(term)
-          && !order.location.toLowerCase(Locale.ROOT).contains(term)) continue;
-      String detail = order.category + " · " + Times.format(order.createdAt);
-      if (!order.location.isEmpty()) detail += "\n" + order.location;
-      cards.add(
-          new CardPager.Item(
-              order.status.label,
-              order.title,
-              detail,
-              orderArtwork(order.category),
-              () -> open(WorkOrderDetailFragment.create(order.id))));
-    }
-    list.removeAllViews();
-    if (cards.isEmpty()) {
-      Views.card(list, null, "暂无相关工单", null, null);
-    } else if (workspace()) {
-      for (CardPager.Item card : cards)
-        Views.card(list, card.tag(), card.title(), card.detail(), card.open());
-    } else {
-      CardPager.show(list, cards);
-    }
-  }
-
-  private static int orderArtwork(String category) {
-    // 列表使用分类配图，工单的现场附件在详情页展示。
-    return switch (LegacyLabels.categoryCode(category)) {
-      case "FACILITY" -> R.drawable.order_pipe;
-      case "ENVIRONMENT" -> R.drawable.order_tree;
-      default -> category.contains("绿化") ? R.drawable.order_tree : R.drawable.community_problem;
-    };
   }
 }

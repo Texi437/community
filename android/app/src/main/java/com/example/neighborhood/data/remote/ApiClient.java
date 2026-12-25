@@ -14,13 +14,16 @@ public final class ApiClient {
   private final String baseUrl;
   private final Supplier<Session> current;
   private final Consumer<Session> expire;
+  private final Consumer<Session> recordRequest;
 
-  public ApiClient(String baseUrl, Supplier<Session> current, Consumer<Session> expire) {
+  public ApiClient(String baseUrl, Supplier<Session> current, Consumer<Session> expire,
+                   Consumer<Session> recordRequest) {
     if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://"))
       throw new IllegalArgumentException("服务地址必须使用HTTP或HTTPS");
     this.baseUrl = baseUrl.replaceAll("/+$", "");
     this.current = current;
     this.expire = expire;
+    this.recordRequest = recordRequest;
   }
 
   public Session session() {
@@ -62,6 +65,7 @@ public final class ApiClient {
 
   public List<JsonObject> pages(String path, Session session) {
     List<JsonObject> result = new ArrayList<>();
+    // 页面在本地筛选，需先按服务端顺序取齐各页。
     for (int page = 1; ; page++) {
       JsonObject response =
           get(path + (path.contains("?") ? "&" : "?") + "page=" + page + "&size=50", session)
@@ -156,6 +160,7 @@ public final class ApiClient {
         }
         throw new ApiException(status, code, message);
       }
+      if (session != null) recordRequest.accept(session);
       if (status == 204) return JsonNull.INSTANCE;
       try (InputStream input = connection.getInputStream()) {
         if (target == null) {

@@ -9,7 +9,7 @@ import com.google.gson.Gson;
 import java.util.*;
 
 public final class AvailabilityFragment extends ScreenFragment<InterestProfile> {
-  private List<TimeWindow> windows = new ArrayList<>();
+  private static final Gson GSON = new Gson();
 
   @Override
   protected String title() {
@@ -37,10 +37,10 @@ public final class AvailabilityFragment extends ScreenFragment<InterestProfile> 
           }
         });
     String saved = model.form.get("windows");
-    windows =
+    List<TimeWindow> windows =
         saved == null
             ? new ArrayList<>(profile.availability)
-            : new ArrayList<>(Arrays.asList(new Gson().fromJson(saved, TimeWindow[].class)));
+            : new ArrayList<>(Arrays.asList(GSON.fromJson(saved, TimeWindow[].class)));
     TextInputEditText until =
         Views.field(
             binding.body,
@@ -60,8 +60,7 @@ public final class AvailabilityFragment extends ScreenFragment<InterestProfile> 
           "点击移除此时段",
           () -> {
             windows.remove(window);
-            model.form.set("windows", new Gson().toJson(windows));
-            refresh();
+            updateWindows(windows);
           });
     TextInputEditText start =
         Views.field(
@@ -86,8 +85,7 @@ public final class AvailabilityFragment extends ScreenFragment<InterestProfile> 
             TimeWindow window =
                 new TimeWindow(Times.parse(Views.value(start)), Times.parse(Views.value(end)));
             windows.add(window);
-            model.form.set("windows", new Gson().toJson(windows));
-            refresh();
+            updateWindows(windows);
           } catch (IllegalArgumentException e) {
             message(e.getMessage());
           }
@@ -109,5 +107,10 @@ public final class AvailabilityFragment extends ScreenFragment<InterestProfile> 
             message(e.getMessage());
           }
         });
+  }
+
+  private void updateWindows(List<TimeWindow> windows) {
+    model.form.set("windows", GSON.toJson(windows));
+    refresh();
   }
 }

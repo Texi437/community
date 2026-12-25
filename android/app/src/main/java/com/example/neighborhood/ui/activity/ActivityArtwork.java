@@ -2,16 +2,14 @@ package com.example.neighborhood.ui.activity;
 
 import androidx.annotation.DrawableRes;
 import com.example.neighborhood.R;
-import com.example.neighborhood.model.CommunityActivity;
 
 final class ActivityArtwork {
   private ActivityArtwork() {}
 
-  static @DrawableRes int cover(CommunityActivity activity) {
-    String title = activity.title;
-    if (title.contains("跳蚤") || title.contains("市集")) return R.drawable.activity_market;
-    if ("FITNESS".equals(activity.topicCode) || title.contains("晨跑") || title.contains("跑步"))
-      return R.drawable.community_morning_run;
-    return R.drawable.community_activity;
+  static @DrawableRes int customCover(String title) {
+    if ("邻里共读一小时".equals(title)) return R.drawable.community_readtogether;
+    if ("社区读书分享".equals(title)) return R.drawable.community_read;
+    if ("周末社区清洁日".equals(title)) return R.drawable.community_clean;
+    return title.contains("跳蚤") ? R.drawable.activity_market : 0;
   }
 }

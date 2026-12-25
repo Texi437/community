@@ -12,6 +12,8 @@ public final class GardenGlass {
   private final Bitmap garden;
   private final Bitmap softGarden;
 
+  public GardenGlass(View root) { this(root, com.example.neighborhood.R.drawable.community_garden); }
+
   public GardenGlass(View root, int resource) {
     this.root = root;
     Resources resources = root.getResources();

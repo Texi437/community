@@ -42,8 +42,9 @@ public final class ScreenModel<T> extends ViewModel {
             }
             result = new UiState<>(task.call(), false, null, message);
           } catch (Exception e) {
-            android.util.Log.w("ScreenModel", "Task failed: " + e.getClass().getSimpleName());
+            android.util.Log.w("ScreenModel", "Task failed: " + e.getClass().getSimpleName(), e);
             String error = e.getMessage() == null ? "操作失败，请重试" : e.getMessage();
+            // 提交成功后刷新失败，仍要通知页面完成提交，避免重复操作。
             if (saved) error = "操作已完成，页面刷新失败，请刷新查看最新状态";
             result = new UiState<>(data, false, error, saved ? message : null);
           }

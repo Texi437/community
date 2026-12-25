@@ -1,0 +1,8 @@
+<resources>
+  <style name="TransparentChipTheme"><item name="chipStyle">@style/TransparentChip</item></style>
+  <style name="TransparentChip" parent="Widget.Material3.Chip.Filter">
+    <item name="chipSurfaceColor">@android:color/transparent</item>
+    <item name="chipBackgroundColor">@android:color/transparent</item>
+    <item name="chipCornerRadius">24dp</item>
+  </style>
+</resources>

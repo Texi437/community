@@ -8,7 +8,7 @@ if (!(Test-Path -LiteralPath $accountFile)) {
 }
 $accounts = Get-Content -LiteralPath $accountFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $properties = Join-Path $LocalRoot 'stage-import.properties'
-$lines = @("url=$env:DB_URL", "user=$env:DB_USERNAME", "password=$env:DB_PASSWORD")
+$lines = @("url=$env:DB_URL", "localDemo=$env:LINLI_LOCAL_DEMO_PASSWORDS", "user=$env:DB_USERNAME", "password=$env:DB_PASSWORD")
 foreach ($account in $accounts) { $lines += "$($account.username)=$($account.password)" }
 Write-Utf8 $properties ($lines -join "`n")
 try {
@@ -20,4 +20,4 @@ try {
     & $JavaExe '-Dfile.encoding=UTF-8' --class-path ($jars -join ';') "$PSScriptRoot\java\ImportStageData.java" $properties "$ProjectRoot\database\seeds\stage-data.sql"
     if ($LASTEXITCODE -ne 0) { throw 'Import failed; transaction rolled back. Existing records were not overwritten.' }
 } finally { Remove-Item -LiteralPath $properties -ErrorAction SilentlyContinue }
-Write-Output 'Credentials are stored only in .local/stage-accounts.json; do not include that file in source delivery.'
+Write-Output 'Demo credentials are listed in .local/stage-accounts.json; do not include that file in source delivery.'

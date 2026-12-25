@@ -1,6 +1,7 @@
 package com.example.neighborhood.di;
 
 import android.content.Context;
+import com.example.neighborhood.data.remote.VenueRepository;
 import com.example.neighborhood.data.*;
 import com.example.neighborhood.model.Session;
 
@@ -9,6 +10,7 @@ public final class AppContainer {
   public WorkOrderRepository workOrders;
   public ActivityRepository activities;
   public InterestRepository interests;
+  public VenueRepository venues;
   public final DraftStore drafts;
   public final SessionStore sessions;
   public volatile Session session;
@@ -38,6 +40,10 @@ public final class AppContainer {
         if (images != null) for (java.io.File image : images) image.delete();
         directory.delete();
       }
+  }
+
+  public synchronized void recordRequest(Session active) {
+    if (session == active) sessions.recordRequest();
   }
 
   public synchronized void expire(Session expired) {

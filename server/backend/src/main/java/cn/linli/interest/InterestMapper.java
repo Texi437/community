@@ -142,7 +142,7 @@ public interface InterestMapper {
         """)
     void upsertOpportunity(OpportunityRow opportunity);
 
-    @Delete("DELETE FROM `活动机会` WHERE `来源类型` = 'RULE' AND `生成时间` < #{generatedAt}")
+    @Delete("DELETE FROM `活动机会` WHERE `来源类型` = 'RULE' AND `生成时间` < #{generatedAt} AND NOT EXISTS (SELECT 1 FROM 机会响应 r WHERE r.机会编号=活动机会.机会编号)")
     void pruneRules(Instant generatedAt);
 
     @Select("""
@@ -154,7 +154,13 @@ public interface InterestMapper {
         FROM `活动机会` o
         JOIN `兴趣主题` t ON t.`主题代码` = o.`主题代码` AND t.`启用` = TRUE
         JOIN `场地` v ON v.`场地编号` = o.`场地编号` AND v.`状态` = 'ACTIVE'
-        WHERE o.`到期时间` > #{now} AND o.`开始时间` > #{now}
+        JOIN 场地活动配置 c ON c.场地名称=v.名称 AND c.主题代码=o.主题代码
+        WHERE o.规则版本='rule-v2' AND o.开始时间 > #{now} AND c.成团人数<=v.容量
+            AND (o.到期时间 > #{now} OR EXISTS (SELECT 1 FROM 机会响应 r WHERE r.机会编号=o.机会编号 AND r.状态<>'WITHDRAWN'))
+            AND NOT EXISTS (SELECT 1 FROM 场地使用记录 g WHERE
+                (g.机会编号=o.机会编号 AND g.状态='已取消') OR
+                (g.场地编号=o.场地编号 AND g.机会编号<>o.机会编号 AND g.状态='已协调'
+                AND g.开始时间 < o.结束时间 AND g.结束时间 > o.开始时间))
             AND DATE(o.`开始时间`) = DATE(o.`结束时间`)
             AND TIME(o.`开始时间`) >= v.`开放时间` AND TIME(o.`结束时间`) <= v.`关闭时间`
             AND NOT EXISTS (
@@ -166,9 +172,29 @@ public interface InterestMapper {
                 SELECT 1 FROM `用户兴趣` i
                 WHERE i.`用户编号` = #{userId,jdbcType=BIGINT} AND i.`主题代码` = o.`主题代码` AND i.`强度` = 0
             )
-        ORDER BY o.`开始时间`, o.`主题代码`, o.`场地编号`, o.`机会编号`
+        ORDER BY o.可用人数 DESC, DATE(o.开始时间), (TIME(o.开始时间)=c.建议开始) DESC, o.`开始时间`, o.`主题代码`, o.`场地编号`, o.`机会编号`
         """)
     List<OpportunityRow> currentOpportunities(@Param("userId") Long userId, @Param("now") Instant now);
+
+    record Feedback(String topic, long venue, int positive, int total) {}
+
+    @Select("""
+        SELECT topic,venue,SUM(positive) AS positive,COUNT(*) AS total FROM (
+          SELECT o.主题代码 topic,o.场地编号 venue,r.状态<>'WITHDRAWN' positive
+          FROM 机会响应 r JOIN 活动机会 o USING (机会编号)
+          WHERE r.用户编号=#{id} AND r.更新时间>=NOW()-INTERVAL 90 DAY
+          UNION ALL
+          SELECT o.主题代码,o.场地编号,1
+          FROM 机会响应 r JOIN 活动机会 o USING (机会编号) JOIN 场地使用记录 g USING (机会编号)
+          WHERE r.用户编号=#{id} AND r.状态='CONFIRMED' AND g.状态='已协调' AND r.更新时间>=NOW()-INTERVAL 90 DAY
+          UNION ALL
+          SELECT a.主题代码,a.场地编号,e.状态='CONFIRMED'
+          FROM 活动报名 e JOIN 社区活动 a USING (活动编号)
+          WHERE e.用户编号=#{id} AND e.状态 IN ('CONFIRMED','WITHDRAWN')
+            AND a.状态 IN ('PUBLISHED','ENDED') AND e.更新时间>=NOW()-INTERVAL 90 DAY
+        ) events GROUP BY topic,venue
+        """)
+    List<Feedback> feedback(long id);
 
     record InterestRow(String topicCode, int strength) {}
     record TrainingInterestRow(long userId, String topicCode, int strength) {}

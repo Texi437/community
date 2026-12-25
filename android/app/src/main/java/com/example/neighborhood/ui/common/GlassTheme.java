@@ -1,65 +1,33 @@
 package com.example.neighborhood.ui.common;
-
-import android.content.Context;
+import android.graphics.Color;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import androidx.annotation.DrawableRes;
-import androidx.core.content.res.ResourcesCompat;
-import androidx.core.view.ViewCompat;
-import com.example.neighborhood.R;
-import com.example.neighborhood.databinding.ItemCardBinding;
-import com.example.neighborhood.ui.home.HomeLettering;
-
+import android.graphics.drawable.GradientDrawable;
+import android.view.*;
+import android.widget.*;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.textfield.TextInputLayout;
 public final class GlassTheme {
-  private GlassTheme() {}
-
-  public static TextView heading(LinearLayout parent, String title, int size) {
-    TextView view = Views.text(parent, title, size, R.color.glass_ink);
-    view.setTypeface(Typeface.DEFAULT_BOLD);
-    view.setText(HomeLettering.style(title));
-    ViewCompat.setAccessibilityHeading(view, true);
-    return view;
+  public static GradientDrawable surface(android.content.Context c, int radius) {
+    GradientDrawable d = new GradientDrawable(); d.setColor(0x55304853);
+    d.setCornerRadius(Views.dp(c, radius)); d.setStroke(Views.dp(c,1),0x66FFFFFF); return d;
   }
-
-  public static void sectionHeading(LinearLayout parent, String title) {
-    TextView view = Views.text(parent, title, 32, R.color.glass_ink);
-    view.setTypeface(ResourcesCompat.getFont(parent.getContext(), R.font.section_serif));
-    ViewCompat.setAccessibilityHeading(view, true);
+  public static void apply(View v) {
+    if (v instanceof TextView) { ((TextView)v).setTextColor(Color.WHITE); ((TextView)v).setHintTextColor(0xBBFFFFFF); }
+    if (v instanceof ImageButton) ((ImageButton)v).setImageTintList(ColorStateList.valueOf(Color.WHITE));
+    if (v instanceof MaterialCardView) { MaterialCardView c=(MaterialCardView)v; c.setCardBackgroundColor(0x55304853); c.setCardElevation(0); c.setStrokeColor(0x66FFFFFF); c.setStrokeWidth(Views.dp(v.getContext(),1)); }
+    if (v instanceof MaterialButton) { MaterialButton b=(MaterialButton)v; b.setBackgroundTintList(ColorStateList.valueOf(0x55304853)); b.setStrokeColor(ColorStateList.valueOf(0x66FFFFFF)); b.setStrokeWidth(Views.dp(v.getContext(),1)); b.setCornerRadius(Views.dp(v.getContext(),28)); b.setIconTint(ColorStateList.valueOf(Color.WHITE)); }
+    if (v instanceof TextInputLayout) { TextInputLayout t=(TextInputLayout)v; t.setBoxBackgroundColor(0x33304853); t.setBoxStrokeColor(Color.WHITE); t.setDefaultHintTextColor(ColorStateList.valueOf(0xDDFFFFFF)); }
+    if (v instanceof EditText) v.setBackgroundTintList(ColorStateList.valueOf(0x66FFFFFF));
+    if (v instanceof ViewGroup) { ViewGroup g=(ViewGroup)v; for(int i=0;i<g.getChildCount();i++)apply(g.getChildAt(i)); }
   }
-
-  public static void card(LinearLayout parent, String tag, String title, String detail, Runnable open) {
-    card(parent, tag, title, detail, 0, open);
-  }
-
-  public static void card(
-      LinearLayout parent, String tag, String title, String detail, @DrawableRes int image, Runnable open) {
-    ItemCardBinding card =
-        ItemCardBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
-    Views.bindCard(card, tag, title, detail, open);
-    decorate(card, image);
-    parent.addView(card.getRoot());
-  }
-
-  static void decorate(ItemCardBinding card, @DrawableRes int image) {
-    Context context = card.getRoot().getContext();
-    card.getRoot().setCardBackgroundColor(context.getColor(R.color.glass_surface));
-    card.getRoot().setStrokeColor(context.getColor(R.color.glass_stroke));
-    card.getRoot().setRadius(Views.dp(context, 24));
-    card.tag.setTextColor(context.getColor(R.color.glass_muted));
-    card.title.setTextColor(context.getColor(R.color.glass_ink));
-    card.detail.setTextColor(context.getColor(R.color.glass_muted));
-    card.cardPhoto.setVisibility(image == 0 ? View.GONE : View.VISIBLE);
-    card.cardPhoto.setImageResource(image);
-    card.cardPhoto.setClipToOutline(true);
-  }
-
-  static ColorStateList controlText(Context context) {
-    return new ColorStateList(
-        new int[][] {{-android.R.attr.state_enabled}, new int[0]},
-        new int[] {context.getColor(R.color.glass_disabled), context.getColor(R.color.glass_ink)});
+  public static TextView art(LinearLayout p,String title) {
+    TextView t=Views.text(p,title,30,com.example.neighborhood.R.color.ink);
+    t.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));
+    if (title.equals("社区活动") || title.equals("关于我")) {
+      t.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(p.getContext(),com.example.neighborhood.R.font.section_simsun));
+      t.setText(title);
+    } else t.setText(com.example.neighborhood.ui.home.HomeLettering.style(title));
+    t.setTextColor(Color.WHITE); return t;
   }
 }

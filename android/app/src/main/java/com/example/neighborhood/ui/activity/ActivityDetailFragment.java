@@ -30,11 +30,6 @@ public final class ActivityDetailFragment extends ScreenFragment<ActivityDetailF
   }
 
   @Override
-  protected int backdrop() {
-    return R.drawable.community_activity;
-  }
-
-  @Override
   protected Data loadData() {
     CommunityActivity activity = app.activities.get(session, requireArguments().getString("id"));
     String venue = activity.venueName;
@@ -51,15 +46,25 @@ public final class ActivityDetailFragment extends ScreenFragment<ActivityDetailF
   @Override
   protected void render(Data data) {
     CommunityActivity activity = data.activity();
-    Views.photoHeader(binding.body, ActivityArtwork.cover(activity), activity.title);
-    GlassTheme.card(
+    int cover = ActivityArtwork.customCover(activity.title);
+    if (cover != 0) {
+      android.widget.ImageView photo = new android.widget.ImageView(requireContext());
+      photo.setImageResource(cover);
+      photo.setAdjustViewBounds(true);
+      photo.setContentDescription(activity.title);
+      binding.body.addView(photo);
+    }
+    com.google.android.material.card.MaterialCardView hero =
+        Views.card(binding.body, activity.topic, activity.title, null, null);
+    hero.setCardBackgroundColor(requireContext().getColor(R.color.warm));
+    Views.card(
         binding.body,
-        activity.topic + " · " + activity.statusLabel(System.currentTimeMillis()),
+        activity.statusLabel(System.currentTimeMillis()),
         Times.range(activity.time),
         data.venue() + "\n" + data.count() + " / " + activity.capacity + " 人已报名",
         null);
-    Views.text(binding.body, activity.description, 16, R.color.glass_ink);
-    Views.text(binding.body, "发起人：" + activity.organizerNickname, 14, R.color.glass_muted);
+    Views.text(binding.body, activity.description, 16, R.color.ink);
+    Views.text(binding.body, "发起人：" + activity.organizerNickname, 14, R.color.muted);
     if (activity.status == CommunityActivity.Status.PUBLISHED
         && activity.time.start > System.currentTimeMillis()) {
       if (data.enrolled())

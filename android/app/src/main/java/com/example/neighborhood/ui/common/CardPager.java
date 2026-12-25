@@ -1,105 +1,109 @@
 package com.example.neighborhood.ui.common;
-
-import android.content.res.ColorStateList;
-import android.view.LayoutInflater;
+import android.content.Context;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
-import androidx.annotation.DrawableRes;
-import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.PagerSnapHelper;
-import androidx.recyclerview.widget.RecyclerView;
-import com.example.neighborhood.R;
-import com.example.neighborhood.databinding.ItemCardBinding;
-import com.example.neighborhood.databinding.ViewCardPagerBinding;
-import java.util.List;
+import android.widget.TextView;
+import androidx.viewpager.widget.ViewPager;
 
-public final class CardPager {
-  public record Item(String tag, String title, String detail, @DrawableRes int image, Runnable open) {}
+public final class CardPager extends ViewPager {
+  private float downX, downY;
+  private final int slop;
 
-  private CardPager() {}
-
-  /** 调用方先处理空列表。 */
-  public static void show(LinearLayout parent, List<Item> items) {
-    ViewCardPagerBinding binding =
-        ViewCardPagerBinding.inflate(LayoutInflater.from(parent.getContext()), parent, true);
-    LinearLayoutManager layout =
-        new LinearLayoutManager(parent.getContext(), RecyclerView.HORIZONTAL, false);
-    binding.cards.setLayoutManager(layout);
-    binding.cards.setAdapter(new CardsAdapter(items));
-    ColorStateList controlText = GlassTheme.controlText(parent.getContext());
-    binding.previous.setTextColor(controlText);
-    binding.next.setTextColor(controlText);
-    binding.counter.setTextColor(parent.getContext().getColor(R.color.glass_ink));
-    if (items.size() == 1) {
-      binding.controls.setVisibility(View.GONE);
-      return;
-    }
-    PagerSnapHelper snap = new PagerSnapHelper();
-    snap.attachToRecyclerView(binding.cards);
-    binding.previous.setOnClickListener(
-        view -> binding.cards.smoothScrollToPosition(Math.max(0, position(layout, snap) - 1)));
-    binding.next.setOnClickListener(
-        view -> binding.cards.smoothScrollToPosition(
-            Math.min(items.size() - 1, position(layout, snap) + 1)));
-    // 卡片停稳后再更新页码。
-    binding.cards.addOnScrollListener(
-        new RecyclerView.OnScrollListener() {
-          @Override
-          public void onScrollStateChanged(@NonNull RecyclerView cards, int state) {
-            if (state == RecyclerView.SCROLL_STATE_IDLE)
-              updateControls(binding, position(layout, snap), items.size());
-          }
-        });
-    updateControls(binding, 0, items.size());
+  public CardPager(Context context) {
+    super(context);
+    slop = ViewConfiguration.get(context).getScaledTouchSlop();
   }
 
-  private static int position(LinearLayoutManager layout, PagerSnapHelper snap) {
-    View card = snap.findSnapView(layout);
-    return card == null ? 0 : layout.getPosition(card);
+  public static CardPager addTo(LinearLayout parent, int heightDp, float fade) {
+    Context context = parent.getContext();
+    CardPager pager = new CardPager(context);
+    pager.setId(View.generateViewId());
+    pager.setClipToPadding(false);
+    pager.setPadding(0, 0, Views.dp(context, 26), 0);
+    pager.setPageMargin(Views.dp(context, 12));
+    pager.setOffscreenPageLimit(2);
+    pager.setPageTransformer(false, (view, position) -> {
+      float distance = Math.min(1, Math.abs(position));
+      view.setScaleY(1 - distance * .07f);
+      view.setAlpha(1 - distance * fade);
+    });
+    parent.addView(pager, -1, Views.dp(context, heightDp));
+    controls(parent, pager);
+    return pager;
   }
 
-  private static void updateControls(ViewCardPagerBinding binding, int position, int size) {
-    binding.counter.setText(
-        binding.counter.getContext().getString(R.string.card_position, position + 1, size));
-    binding.previous.setEnabled(position > 0);
-    binding.next.setEnabled(position + 1 < size);
+  @Override
+  public boolean dispatchTouchEvent(MotionEvent event) {
+    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+      downX = event.getX();
+      downY = event.getY();
+    } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+      float dx = Math.abs(event.getX() - downX);
+      float dy = Math.abs(event.getY() - downY);
+      // 滑动方向明确后，纵向手势交给外层页面。
+      if (Math.max(dx, dy) > slop) getParent().requestDisallowInterceptTouchEvent(dx > dy);
+    }
+    return super.dispatchTouchEvent(event);
   }
 
-  private static final class CardsAdapter extends RecyclerView.Adapter<CardHolder> {
-    private final List<Item> items;
-
-    CardsAdapter(List<Item> items) {
-      this.items = items;
+  @Override
+  public boolean onGenericMotionEvent(MotionEvent event) {
+    if (event.getAction() == MotionEvent.ACTION_SCROLL) {
+      float amount = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
+      if (amount == 0 && (event.getMetaState() & KeyEvent.META_SHIFT_ON) != 0)
+        amount = -event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+      if (amount != 0 && getAdapter() != null) {
+        int target = getCurrentItem() + (amount > 0 ? 1 : -1);
+        setCurrentItem(Math.max(0, Math.min(getAdapter().getCount() - 1, target)), true);
+        return true;
+      }
     }
-
-    @NonNull
-    @Override
-    public CardHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-      return new CardHolder(
-          ItemCardBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull CardHolder holder, int position) {
-      Item item = items.get(position);
-      Views.bindCard(holder.binding, item.tag(), item.title(), item.detail(), item.open());
-      GlassTheme.decorate(holder.binding, item.image());
-    }
-
-    @Override
-    public int getItemCount() {
-      return items.size();
-    }
+    return super.onGenericMotionEvent(event);
   }
 
-  private static final class CardHolder extends RecyclerView.ViewHolder {
-    final ItemCardBinding binding;
+  public static void controls(LinearLayout parent, ViewPager pager) {
+    LinearLayout row = new LinearLayout(parent.getContext());
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    parent.addView(row, new LinearLayout.LayoutParams(-1, Views.dp(parent.getContext(), 56)));
+    TextView prev = control(row, "‹ 上一张");
+    TextView count = control(row, "");
+    TextView next = control(row, "下一张 ›");
+    prev.setContentDescription("查看上一张卡片");
+    next.setContentDescription("查看下一张卡片");
+    prev.setOnClickListener(v -> pager.setCurrentItem(Math.max(0, pager.getCurrentItem() - 1), true));
+    next.setOnClickListener(v -> {
+      if (pager.getAdapter() != null)
+        pager.setCurrentItem(Math.min(pager.getAdapter().getCount() - 1, pager.getCurrentItem() + 1), true);
+    });
 
-    CardHolder(ItemCardBinding binding) {
-      super(binding.getRoot());
-      this.binding = binding;
-    }
+    // 工单筛选会替换整个适配器，未翻页时也要同步总数。
+    Runnable update = () -> {
+      int total = pager.getAdapter() == null ? 0 : pager.getAdapter().getCount();
+      int current = pager.getCurrentItem();
+      count.setText(total == 0 ? "0 / 0" : (current + 1) + " / " + total);
+      prev.setAlpha(current > 0 ? 1f : .35f);
+      next.setAlpha(current + 1 < total ? 1f : .35f);
+    };
+    pager.addOnPageChangeListener(new SimpleOnPageChangeListener() {
+      @Override public void onPageSelected(int position) {
+        update.run();
+      }
+    });
+    pager.addOnAdapterChangeListener((view, oldAdapter, newAdapter) -> update.run());
+    update.run();
+  }
+
+  private static TextView control(LinearLayout row, String label) {
+    TextView text = new TextView(row.getContext());
+    text.setText(label);
+    text.setTextColor(0xFFFFFFFF);
+    text.setTextSize(13);
+    text.setGravity(Gravity.CENTER);
+    row.addView(text, new LinearLayout.LayoutParams(0, -1, 1));
+    return text;
   }
 }

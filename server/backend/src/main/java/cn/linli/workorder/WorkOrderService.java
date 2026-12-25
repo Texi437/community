@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import static cn.linli.workorder.WorkOrderDtos.*;
 import static cn.linli.common.DatabaseValues.pageOffset;
@@ -18,11 +19,14 @@ public class WorkOrderService {
     private final WorkOrderMapper mapper;
     private final ImageStorage storage;
     private final HandlingPlanMatcher matcher;
+    private final TrainingSampleService samples;
 
-    public WorkOrderService(WorkOrderMapper mapper, ImageStorage storage, HandlingPlanMatcher matcher) {
+    public WorkOrderService(WorkOrderMapper mapper, ImageStorage storage, HandlingPlanMatcher matcher,
+                            TrainingSampleService samples) {
         this.mapper = mapper;
         this.storage = storage;
         this.matcher = matcher;
+        this.samples = samples;
     }
 
     @Transactional
@@ -33,6 +37,7 @@ public class WorkOrderService {
         try { mapper.insert(id,user.id(),data.clientRequestId().toString(),data); }
         catch (DuplicateKeyException ex) { throw conflict("DUPLICATE_SUBMISSION","这次报事已提交，请查看工单列表"); }
         for (var image: images) { mapper.insertAsset(storage.store(id,image)); }
+        samples.register(id, data.title(), data.location(), data.description());
         mapper.log(id,user.id(),user.role(),"CREATE",null,Status.NEW,null);
         return detail(user,id);
     }
@@ -52,9 +57,26 @@ public class WorkOrderService {
     }
 
     public HandlingPlanMatcher.Result recommendations(AuthenticatedUser user, String id) {
-        if (!"ADMIN".equals(user.role())) { requireRole(user, "STAFF"); }
+        requireHandler(user);
         Order order = readable(user, id);
         return matcher.match(order.title(), order.description());
+    }
+
+    public Map<String, HandlingPlanMatcher.Plan> plans(AuthenticatedUser user) {
+        requireHandler(user);
+        return matcher.plans();
+    }
+
+    public TrainingSample feedback(AuthenticatedUser user, String id) {
+        requireHandler(user);
+        readable(user, id);
+        return samples.find(id);
+    }
+
+    @Transactional
+    public TrainingSample feedback(AuthenticatedUser user, String id, TrainingSample.Feedback request) {
+        requireRole(user, "STAFF");
+        return samples.feedback(readable(user, id), user.id(), request);
     }
 
     public List<Staff> staff(AuthenticatedUser user) { requireRole(user,"ADMIN"); return mapper.staff(); }
@@ -72,6 +94,7 @@ public class WorkOrderService {
         requireRole(user,"ADMIN");
         Order order=locked(user,id,request.version(),Status.NEW);
         if(mapper.activeStaff(request.assigneeId())!=1) { throw new ApiException(HttpStatus.BAD_REQUEST,"INVALID_ASSIGNEE","只能指派给启用的工作人员"); }
+        samples.assigned(order);
         change(user,order,"ASSIGN",Status.ASSIGNED,request.assigneeId(),null);
         return detail(user,id);
     }
@@ -80,6 +103,7 @@ public class WorkOrderService {
     public Detail reject(AuthenticatedUser user,String id,Note request) {
         requireRole(user,"ADMIN");
         Order order=locked(user,id,request.version(),Status.NEW);
+        samples.finished(order, true);
         change(user,order,"REJECT",Status.REJECTED,null,request.note());
         return detail(user,id);
     }
@@ -104,6 +128,7 @@ public class WorkOrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "办结最多3张图片");
         }
         Order order = locked(user, id, request.version(), Status.IN_PROGRESS);
+        samples.finished(order, false);
         long logId = change(user, order, "COMPLETE", Status.COMPLETED, order.assigneeId(), request.note());
         for (var image : images) {
             FileAsset asset = storage.store(id, image);
@@ -137,7 +162,7 @@ public class WorkOrderService {
         if(mapper.transition(order.id(),order.version(),order.status(),next,assigneeId,note)!=1) { throw conflict("VERSION_CONFLICT","工单已更新，请刷新后重试"); }
         return mapper.log(order.id(),user.id(),user.role(),action,order.status(),next,note);
     }
-    private Order readable(AuthenticatedUser user,String id) {
+    Order readable(AuthenticatedUser user,String id) {
         Order order=mapper.find(id);
         if(order==null) { throw notFound(); }
         boolean allowed="ADMIN".equals(user.role()) || ("RESIDENT".equals(user.role()) && order.reporterId()==user.id())
@@ -145,6 +170,10 @@ public class WorkOrderService {
         if(!allowed) { throw notFound(); }
         return order;
     }
+    private static void requireHandler(AuthenticatedUser user) {
+        if (!"ADMIN".equals(user.role())) { requireRole(user, "STAFF"); }
+    }
+
     private static void requireRole(AuthenticatedUser user,String role) {
         if(!role.equals(user.role())) { throw new ApiException(HttpStatus.FORBIDDEN,"FORBIDDEN","无权执行此操作"); }
     }

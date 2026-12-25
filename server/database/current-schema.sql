@@ -1,12 +1,14 @@
--- 当前业务表结构：V007后的中文定义，仅供阅读，不作为迁移脚本重复执行。
+-- 当前业务表结构：V013 后的中文定义，仅供阅读，不作为迁移脚本重复执行。
 
--- 实际安装/升级由 scripts/migrate-db.ps1 按 V001–V007 执行。
+-- 实际安装/升级由 scripts/migrate-db.ps1 按 V001–V013 执行。
 
 CREATE TABLE `用户账号` (
   `用户编号` bigint NOT NULL AUTO_INCREMENT,
-  `用户名` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `密码摘要` varchar(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `用户名` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
+  `是否设置密码` char(1) GENERATED ALWAYS AS (if((char_length(trim(`密码`)) > 0),_utf8mb4'是',_utf8mb4'否')) VIRTUAL,
+  `密码` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,
   `昵称` varchar(32) NOT NULL,
+  `工作人员姓名` varchar(32) DEFAULT NULL,
   `角色` varchar(20) NOT NULL DEFAULT 'RESIDENT',
   `状态` varchar(20) NOT NULL DEFAULT 'ACTIVE',
   `创建时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -30,6 +32,7 @@ CREATE TABLE `登录会话` (
   `用户编号` bigint NOT NULL,
   `到期秒数` bigint NOT NULL,
   `创建时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `最近访问` timestamp(6) NULL DEFAULT NULL,
   PRIMARY KEY (`凭证摘要`),
   KEY `会话用户` (`用户编号`),
   KEY `会话到期` (`到期秒数`),
@@ -38,14 +41,18 @@ CREATE TABLE `登录会话` (
 
 CREATE TABLE `诉求工单` (
   `工单编号` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `上报人` bigint NOT NULL,
+  `诉求人昵称` varchar(32) DEFAULT NULL,
+  `处理人姓名` varchar(32) DEFAULT NULL,
+  `上报人` bigint NOT NULL /*!80023 INVISIBLE */,
   `请求编号` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `处理人` bigint DEFAULT NULL,
+  `处理人` bigint DEFAULT NULL /*!80023 INVISIBLE */,
   `标题` varchar(100) NOT NULL,
-  `分类` varchar(20) NOT NULL,
+  `工单分类` varchar(12) GENERATED ALWAYS AS ((case `分类` when _utf8mb4'ENVIRONMENT' then _utf8mb4'环境卫生' when _utf8mb4'FACILITY' then _utf8mb4'设施维修' when _utf8mb4'SECURITY' then _utf8mb4'安全隐患' when _utf8mb4'NOISE' then _utf8mb4'噪声扰民' else _utf8mb4'其他事项' end)) VIRTUAL,
+  `工单状态` varchar(12) GENERATED ALWAYS AS ((case `状态` when _utf8mb4'NEW' then _utf8mb4'待审核' when _utf8mb4'ASSIGNED' then _utf8mb4'已派单' when _utf8mb4'ACCEPTED' then _utf8mb4'已接单' when _utf8mb4'IN_PROGRESS' then _utf8mb4'处理中' when _utf8mb4'COMPLETED' then _utf8mb4'已办结' when _utf8mb4'REJECTED' then _utf8mb4'已驳回' end)) VIRTUAL,
+  `分类` varchar(20) NOT NULL /*!80023 INVISIBLE */,
   `位置` varchar(200) NOT NULL,
   `描述` varchar(2000) NOT NULL,
-  `状态` varchar(20) NOT NULL DEFAULT 'NEW',
+  `状态` varchar(20) NOT NULL DEFAULT 'NEW' /*!80023 INVISIBLE */,
   `版本` int NOT NULL DEFAULT '0',
   `结果` varchar(1000) DEFAULT NULL,
   `创建时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -260,4 +267,130 @@ CREATE TABLE `活动机会` (
   CONSTRAINT `机会时段顺序` CHECK ((`结束时间` > `开始时间`)),
   CONSTRAINT `机会有效顺序` CHECK ((`到期时间` > `生成时间`)),
   CONSTRAINT `机会来源范围` CHECK ((`来源类型` in (_utf8mb4'RULE',_utf8mb4'FCM')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `工单训练样本` (
+    `工单编号` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    `事件组` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `样本状态` VARCHAR(24) NOT NULL DEFAULT 'PENDING_COMPLETION',
+    `模型版本` VARCHAR(64),
+    `首选方案` VARCHAR(80),
+    `次选方案` VARCHAR(80),
+    `第三方案` VARCHAR(80),
+    `补偿比例` TINYINT UNSIGNED,
+    `反馈方案` VARCHAR(80),
+    `新方案说明` VARCHAR(300),
+    `反馈人` BIGINT,
+    `反馈时间` TIMESTAMP(6) NULL,
+    `核定方案` VARCHAR(80),
+    `训练文本` VARCHAR(2101),
+    `审核意见` VARCHAR(300),
+    `审核人` BIGINT,
+    `审核时间` TIMESTAMP(6) NULL,
+    `版本` INT NOT NULL DEFAULT 0,
+    `更新时间` TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    `有效事件组` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin
+        GENERATED ALWAYS AS (CASE WHEN `样本状态` = 'APPROVED' THEN `事件组` END) STORED,
+    UNIQUE KEY `同一事件一个有效样本` (`有效事件组`),
+    KEY `样本状态时间` (`样本状态`, `更新时间`),
+    KEY `同事件样本` (`事件组`),
+    CONSTRAINT fk_training_order FOREIGN KEY (`工单编号`) REFERENCES `诉求工单` (`工单编号`),
+    CONSTRAINT fk_training_staff FOREIGN KEY (`反馈人`) REFERENCES `用户账号` (`用户编号`),
+    CONSTRAINT fk_training_reviewer FOREIGN KEY (`审核人`) REFERENCES `用户账号` (`用户编号`),
+    CONSTRAINT `训练样本状态范围` CHECK (`样本状态` IN ('PENDING_COMPLETION','PENDING_FEEDBACK','PENDING_REVIEW','APPROVED','EXCLUDED','REVOKED')),
+    CONSTRAINT `训练样本已核定` CHECK (`样本状态` <> 'APPROVED' OR
+        (`核定方案` IS NOT NULL AND `训练文本` IS NOT NULL AND `反馈人` IS NOT NULL AND `审核人` IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `工单模型版本` (
+    `记录编号` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `版本号` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `上个版本` VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `操作` VARCHAR(16) NOT NULL,
+    `已启用` BOOLEAN NOT NULL,
+    `审核数` INT NOT NULL,
+    `样本指纹` CHAR(64) CHARACTER SET ascii NOT NULL,
+    `评估` JSON,
+    `模型快照` JSON,
+    `操作人` BIGINT,
+    `创建时间` TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    KEY `查询启用版本` (`已启用`,`记录编号`),
+    KEY `查询模型快照` (`版本号`,`已启用`),
+    CONSTRAINT `版本操作范围` CHECK (`操作` IN ('INDEX','TRAIN','ROLLBACK','INVALIDATE'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `场地活动配置` (
+  `场地名称` varchar(100) NOT NULL,
+  `主题代码` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `标题` varchar(60) NOT NULL,
+  `适合人群` varchar(32) NOT NULL,
+  `参与方式` enum('OPEN','GROUP','FORMAL') NOT NULL,
+  `建议开始` time NOT NULL,
+  `时长分钟` smallint NOT NULL,
+  `成团人数` smallint NOT NULL DEFAULT '0',
+  PRIMARY KEY (`场地名称`,`主题代码`),
+  KEY `主题代码` (`主题代码`),
+  CONSTRAINT `场地活动配置_ibfk_1` FOREIGN KEY (`主题代码`) REFERENCES `兴趣主题` (`主题代码`),
+  CONSTRAINT `场地活动配置_chk_1` CHECK ((`时长分钟` between 30 and 240)),
+  CONSTRAINT `场地活动配置_chk_2` CHECK ((((`参与方式` = _utf8mb4'GROUP') and (`成团人数` >= 2)) or ((`参与方式` <> _utf8mb4'GROUP') and (`成团人数` = 0))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `机会响应` (
+  `机会编号` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `用户编号` bigint NOT NULL,
+  `状态` enum('INTERESTED','CONFIRMED','WITHDRAWN') NOT NULL,
+  `更新时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`机会编号`,`用户编号`),
+  KEY `我的响应` (`用户编号`,`状态`,`更新时间`),
+  CONSTRAINT `机会响应_ibfk_1` FOREIGN KEY (`用户编号`) REFERENCES `用户账号` (`用户编号`),
+  CONSTRAINT `机会响应_ibfk_2` FOREIGN KEY (`机会编号`) REFERENCES `活动机会` (`机会编号`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `场地使用记录` (
+  `机会编号` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `场地编号` bigint NOT NULL,
+  `开始时间` timestamp(6) NOT NULL,
+  `结束时间` timestamp(6) NOT NULL,
+  `达标时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `达标人数` int NOT NULL,
+  `人数上限` int NOT NULL,
+  `使用规定` varchar(1000) NOT NULL,
+  `负责人` bigint DEFAULT NULL,
+  `状态` enum('已协调','已取消') NOT NULL DEFAULT '已协调',
+  PRIMARY KEY (`机会编号`),
+  KEY `场地时段` (`场地编号`,`状态`,`开始时间`,`结束时间`),
+  KEY `负责人` (`负责人`),
+  CONSTRAINT `场地使用记录_ibfk_1` FOREIGN KEY (`机会编号`) REFERENCES `活动机会` (`机会编号`),
+  CONSTRAINT `场地使用记录_ibfk_2` FOREIGN KEY (`负责人`) REFERENCES `用户账号` (`用户编号`),
+  CONSTRAINT `场地使用记录_ibfk_3` FOREIGN KEY (`场地编号`) REFERENCES `场地` (`场地编号`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `机会通知` (
+  `通知编号` bigint NOT NULL AUTO_INCREMENT,
+  `机会编号` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `用户编号` bigint NOT NULL,
+  `内容` varchar(150) NOT NULL,
+  `创建时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `已读` tinyint(1) NOT NULL DEFAULT '0',
+  PRIMARY KEY (`通知编号`),
+  KEY `用户通知` (`用户编号`,`已读`,`创建时间`),
+  KEY `机会编号` (`机会编号`,`用户编号`),
+  CONSTRAINT `机会通知_ibfk_1` FOREIGN KEY (`机会编号`, `用户编号`) REFERENCES `机会响应` (`机会编号`, `用户编号`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `工单活动关联` (
+  `工单编号` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `机会编号` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `活动编号` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `经办人` bigint NOT NULL,
+  `关联时间` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`工单编号`),
+  KEY `机会编号` (`机会编号`),
+  KEY `活动编号` (`活动编号`),
+  KEY `经办人` (`经办人`),
+  CONSTRAINT `工单活动关联_ibfk_1` FOREIGN KEY (`工单编号`) REFERENCES `诉求工单` (`工单编号`),
+  CONSTRAINT `工单活动关联_ibfk_2` FOREIGN KEY (`机会编号`) REFERENCES `场地使用记录` (`机会编号`),
+  CONSTRAINT `工单活动关联_ibfk_3` FOREIGN KEY (`活动编号`) REFERENCES `社区活动` (`活动编号`),
+  CONSTRAINT `工单活动关联_ibfk_4` FOREIGN KEY (`经办人`) REFERENCES `用户账号` (`用户编号`),
+  CONSTRAINT `工单活动关联_chk_1` CHECK (((`机会编号` is null) <> (`活动编号` is null)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

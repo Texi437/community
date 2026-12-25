@@ -8,6 +8,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import static cn.linli.workorder.WorkOrderDtos.*;
 
@@ -36,8 +37,7 @@ public class WorkOrderController {
     }
     @GetMapping("/categories")
     public List<CategoryOption> categories() {
-        return List.of(new CategoryOption(Category.ENVIRONMENT,"环境卫生"),new CategoryOption(Category.FACILITY,"设施维修"),
-            new CategoryOption(Category.SECURITY,"安全隐患"),new CategoryOption(Category.NOISE,"噪声扰民"),new CategoryOption(Category.OTHER,"其他事项"));
+        return java.util.Arrays.stream(Category.values()).map(c -> new CategoryOption(c, c.label)).toList();
     }
     @GetMapping("/staff")
     public List<Staff> staff(@AuthenticationPrincipal AuthenticatedUser user) { return service.staff(user); }
@@ -47,6 +47,22 @@ public class WorkOrderController {
     public HandlingPlanMatcher.Result recommendations(@AuthenticationPrincipal AuthenticatedUser user,
                                                      @PathVariable UUID id) {
         return service.recommendations(user, id.toString());
+    }
+
+    @GetMapping("/handling-plans")
+    public Map<String, HandlingPlanMatcher.Plan> plans(@AuthenticationPrincipal AuthenticatedUser user) {
+        return service.plans(user);
+    }
+
+    @GetMapping("/{id}/feedback")
+    public TrainingSample feedback(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+        return service.feedback(user, id.toString());
+    }
+
+    @PostMapping("/{id}/feedback")
+    public TrainingSample feedback(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+                                   @Valid @RequestBody TrainingSample.Feedback request) {
+        return service.feedback(user, id.toString(), request);
     }
 
     @PostMapping("/{id}/assign")

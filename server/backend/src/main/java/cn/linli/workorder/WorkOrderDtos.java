@@ -8,7 +8,12 @@ import java.util.UUID;
 
 public final class WorkOrderDtos {
     private WorkOrderDtos() { }
-    public enum Category { ENVIRONMENT, FACILITY, SECURITY, NOISE, OTHER }
+    public enum Category {
+        ENVIRONMENT("环境卫生"), FACILITY("设施维修"), SECURITY("安全隐患"), NOISE("噪声扰民"), OTHER("其他事项");
+
+        final String label;
+        Category(String label) { this.label = label; }
+    }
     public enum Status { NEW, ASSIGNED, ACCEPTED, IN_PROGRESS, COMPLETED, REJECTED }
     public record Create(@NotNull UUID clientRequestId, @NotBlank @Size(max=100) String title,
                          @NotNull Category category, @NotBlank @Size(max=200) String location,
@@ -20,12 +25,17 @@ public final class WorkOrderDtos {
                         String assigneeNickname, String title, Category category, String location,
                         String description, Status status, int version, String result,
                         Instant createdAt, Instant updatedAt) {
+        @JsonProperty("displayCategory")
+        public String displayCategory() { return category.label; }
+
         @JsonProperty("displayStatus")
         public String displayStatus() {
             return switch(status) {
-                case NEW, ASSIGNED -> "待受理";
-                case ACCEPTED, IN_PROGRESS -> "处理中";
-                case COMPLETED -> "已完成";
+                case NEW -> "待审核";
+                case ASSIGNED -> "已派单";
+                case ACCEPTED -> "已接单";
+                case IN_PROGRESS -> "处理中";
+                case COMPLETED -> "已办结";
                 case REJECTED -> "已驳回";
             };
         }

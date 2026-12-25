@@ -35,6 +35,7 @@ if (Test-Path $LocalConfig) {
     $env:DB_PASSWORD = $DevConfig.appPassword
     $env:SERVER_PORT = [string]$DevConfig.serverPort
     $env:SERVER_ADDRESS = $DevConfig.serverAddress
+    $env:LINLI_LOCAL_DEMO_PASSWORDS = [string]($DevConfig.localDemoPasswords -eq $true)
 }
 
 function Test-LocalPort([int]$Port) {

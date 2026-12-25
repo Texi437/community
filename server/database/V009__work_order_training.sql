@@ -1,0 +1,32 @@
+CREATE TABLE `工单训练样本` (
+    `工单编号` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    `事件组` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `样本状态` VARCHAR(24) NOT NULL DEFAULT 'PENDING_COMPLETION',
+    `模型版本` VARCHAR(64),
+    `首选方案` VARCHAR(80),
+    `次选方案` VARCHAR(80),
+    `第三方案` VARCHAR(80),
+    `补偿比例` TINYINT UNSIGNED,
+    `反馈方案` VARCHAR(80),
+    `新方案说明` VARCHAR(300),
+    `反馈人` BIGINT,
+    `反馈时间` TIMESTAMP(6) NULL,
+    `核定方案` VARCHAR(80),
+    `训练文本` VARCHAR(2101),
+    `审核意见` VARCHAR(300),
+    `审核人` BIGINT,
+    `审核时间` TIMESTAMP(6) NULL,
+    `版本` INT NOT NULL DEFAULT 0,
+    `更新时间` TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    `有效事件组` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin
+        GENERATED ALWAYS AS (CASE WHEN `样本状态` = 'APPROVED' THEN `事件组` END) STORED,
+    UNIQUE KEY `同一事件一个有效样本` (`有效事件组`),
+    KEY `样本状态时间` (`样本状态`, `更新时间`),
+    KEY `同事件样本` (`事件组`),
+    CONSTRAINT fk_training_order FOREIGN KEY (`工单编号`) REFERENCES `诉求工单` (`工单编号`),
+    CONSTRAINT fk_training_staff FOREIGN KEY (`反馈人`) REFERENCES `用户账号` (`用户编号`),
+    CONSTRAINT fk_training_reviewer FOREIGN KEY (`审核人`) REFERENCES `用户账号` (`用户编号`),
+    CONSTRAINT `训练样本状态范围` CHECK (`样本状态` IN ('PENDING_COMPLETION','PENDING_FEEDBACK','PENDING_REVIEW','APPROVED','EXCLUDED','REVOKED')),
+    CONSTRAINT `训练样本已核定` CHECK (`样本状态` <> 'APPROVED' OR
+        (`核定方案` IS NOT NULL AND `训练文本` IS NOT NULL AND `反馈人` IS NOT NULL AND `审核人` IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

@@ -19,7 +19,22 @@ public class SchemaMigration {
           CONSTRAINT `迁移状态范围` CHECK(status IN('RUNNING','SUCCESS','FAILED'))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
         """;
-    private record Migration(String version, String name, String checksum, String sql, List<String> tables) {}
+    private record Migration(String version, String name, String checksum, String sql, List<String> tables) {
+        boolean matchesChecksum(String recorded) {
+            // 旧版本按原文件记账，Windows 检出时可能使用 CRLF。
+            return checksum.equals(recorded) || sha256(sql.replace("\n", "\r\n")).equals(recorded);
+        }
+    }
+
+    private static String sha256(String sql) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(sql.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length!=4) throw new IllegalArgumentException("Usage: SchemaMigration <port> <database> <sql-directory> <check|apply>");
         String db=args[1], mode=args[3];
@@ -74,7 +89,7 @@ public class SchemaMigration {
                     System.out.println("Baseline check passed; target tables="+initial.size()+"; completed="+complete+"; no target writes.");
                     return;
                 }
-                if(db.equals("linli_governance") && complete<7) requireBackendStopped();
+                if(db.equals("linli_governance") && complete<13) requireBackendStopped();
                 if(!initial.containsKey("schema_migration")) {
                     run(c,LEDGER);
                     if(baseline) for(int i=0;i<2;i++) record(c,migrations.get(i),"SUCCESS");
@@ -114,28 +129,53 @@ public class SchemaMigration {
         List<Migration> result=new ArrayList<>();
         Pattern create=Pattern.compile("(?i)CREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?([a-z_]+)");
         for(Path p:paths) {
-            byte[] bytes=Files.readAllBytes(p);
-            String sql=new String(bytes,StandardCharsets.UTF_8);
-            List<String> tables=new ArrayList<>();
-            for(String statement:statements(sql)) {
-                // None of our additive schema statements require qualification or decimal literals.
-                // Dots outside SQL string literals could target another schema; reject them before execution.
-                if(statement.replaceAll("'(''|[^'])*'", "''").contains("."))
-                    throw new IllegalStateException("Qualified SQL identifiers are not allowed in "+p.getFileName());
-                if(p.getFileName().toString().startsWith("V007__")) {
-                    validateRename(statement);
-                    continue;
+            String sql = Files.readString(p, StandardCharsets.UTF_8).replace("\r\n", "\n");
+            String digest = sha256(sql);
+            String name = p.getFileName().toString();
+            String version = name.substring(0, 4);
+            List<String> tables = new ArrayList<>();
+            List<String> steps = statements(sql);
+            if (Set.of("V011", "V012", "V013").contains(version)) {
+                // 迁移包含业务数据变更，仅允许运行核对过的脚本。
+                String expected = switch (version) {
+                    case "V011" -> "b326ae0f94580df1a727beeb71b2dc44c6e11713b1321b7f51ee749334d4a3f6";
+                    case "V012" -> "50f545590a49d876a2f81486c90ae478c79fb7e0d05fc4f4c56872808429b714";
+                    case "V013" -> "c60fabebfd1be801f14e76657eee284fd87b0bd845ddc1a5cebf6a15160725ed";
+                    default -> throw new IllegalStateException(version);
+                };
+                if (!digest.equals(expected))
+                    throw new IllegalStateException("Unexpected migration content: " + name);
+            } else if (version.equals("V009") || version.equals("V010")) {
+                String table = version.equals("V009") ? "工单训练样本" : "工单模型版本";
+                if (steps.size() != 1 || !steps.get(0).startsWith("CREATE TABLE `" + table + "` (")
+                        || steps.get(0).contains("."))
+                    throw new IllegalStateException("Unexpected table definition in " + name);
+                tables.add(table);
+            } else if (version.equals("V008")) {
+                String expansion =
+                        "ALTER TABLE `用户账号` MODIFY COLUMN `用户名` VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL";
+                if (steps.size() != 1 || !steps.get(0).replaceAll("\\s+", " ").equals(expansion))
+                    throw new IllegalStateException("Unexpected V008 username column change");
+            } else {
+                for (String statement : steps) {
+                    // Dots outside SQL string literals could target another schema.
+                    if (statement.replaceAll("'(''|[^'])*'", "''").contains("."))
+                        throw new IllegalStateException("Qualified SQL identifiers are not allowed in " + name);
+                    if (version.equals("V007")) {
+                        validateRename(statement);
+                        continue;
+                    }
+                    Matcher matcher = create.matcher(statement);
+                    if (matcher.find() && matcher.start() == 0 && statement.substring(matcher.end()).stripLeading().startsWith("("))
+                        tables.add(matcher.group(1));
+                    else if (!statement.matches("(?is)INSERT\\s+INTO\\s+interest_topic\\s+.*"))
+                        throw new IllegalStateException("Unexpected non-additive statement in " + name);
                 }
-                Matcher matcher=create.matcher(statement);
-                if(matcher.find() && matcher.start()==0 && statement.substring(matcher.end()).stripLeading().startsWith("(")) tables.add(matcher.group(1));
-                else if(!statement.matches("(?is)INSERT\\s+INTO\\s+interest_topic\\s+.*"))
-                    throw new IllegalStateException("Unexpected non-additive statement in "+p.getFileName());
             }
-            String name=p.getFileName().toString();
-            result.add(new Migration(name.substring(0,4),name,HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)),sql,tables));
+            result.add(new Migration(version, name, digest, sql, tables));
         }
-        if(!result.stream().map(Migration::version).toList().equals(List.of("V001","V002","V003","V004","V005","V006","V007")))
-            throw new IllegalStateException("Expected V001 through V007 exactly");
+        if(!result.stream().map(Migration::version).toList().equals(List.of("V001","V002","V003","V004","V005","V006","V007","V008","V009","V010","V011","V012","V013")))
+            throw new IllegalStateException("Expected V001 through V013 exactly");
         return result;
     }
     private static void validateRename(String sql) {
@@ -156,7 +196,7 @@ public class SchemaMigration {
         int port=Integer.parseInt(System.getenv().getOrDefault("SERVER_PORT","8080"));
         try(java.net.Socket socket=new java.net.Socket()) {
             socket.connect(new java.net.InetSocketAddress("127.0.0.1",port),1000);
-            throw new IllegalStateException("Stop the backend on port "+port+" before V007; restart only with the matching Chinese-schema build.");
+            throw new IllegalStateException("Stop the backend on port "+port+" before migration; restart only with the matching Chinese-schema build.");
         } catch(java.net.ConnectException stopped) {
             // Refused connection is the expected maintenance state. Other I/O failures remain fatal.
         }
@@ -209,7 +249,7 @@ public class SchemaMigration {
             while(rs.next()) {
                 if(completed>=migrations.size()) throw new IllegalStateException("Unknown migration version");
                 Migration m=migrations.get(completed);
-                if(!m.version.equals(rs.getString(1))||!m.name.equals(rs.getString(2))||!m.checksum.equals(rs.getString(3)))
+                if(!m.version.equals(rs.getString(1))||!m.name.equals(rs.getString(2))||!m.matchesChecksum(rs.getString(3)))
                     throw new IllegalStateException("Migration sequence/checksum/name mismatch: "+rs.getString(1));
                 if(!"SUCCESS".equals(rs.getString(4))) throw new IllegalStateException("Unfinished migration requires inspection: "+m.version);
                 completed++;

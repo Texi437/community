@@ -10,8 +10,8 @@ $settings = [ordered]@{
     'java.import.maven.userSettings' = "$LocalRoot\maven-settings.xml"
 }
 Write-Utf8 "$ProjectRoot\.vscode\settings.json" ($settings | ConvertTo-Json -Depth 5)
-Write-Utf8 "$LocalRoot\dev.env" "DB_URL=$env:DB_URL`nDB_USERNAME=$env:DB_USERNAME`nDB_PASSWORD=$env:DB_PASSWORD`nSERVER_PORT=$env:SERVER_PORT`nSERVER_ADDRESS=$env:SERVER_ADDRESS`nUPLOAD_DIR=$env:UPLOAD_DIR`n"
-Write-Utf8 "$LocalRoot\application-local.properties" "spring.datasource.url=$env:DB_URL`nspring.datasource.username=$env:DB_USERNAME`nspring.datasource.password=$env:DB_PASSWORD`nserver.port=$env:SERVER_PORT`nserver.address=$env:SERVER_ADDRESS`n"
+Write-Utf8 "$LocalRoot\dev.env" "DB_URL=$env:DB_URL`nDB_USERNAME=$env:DB_USERNAME`nDB_PASSWORD=$env:DB_PASSWORD`nSERVER_PORT=$env:SERVER_PORT`nSERVER_ADDRESS=$env:SERVER_ADDRESS`nLINLI_LOCAL_DEMO_PASSWORDS=$env:LINLI_LOCAL_DEMO_PASSWORDS`nUPLOAD_DIR=$env:UPLOAD_DIR`n"
+Write-Utf8 "$LocalRoot\application-local.properties" "spring.datasource.url=$env:DB_URL`nspring.datasource.username=$env:DB_USERNAME`nspring.datasource.password=$env:DB_PASSWORD`nserver.port=$env:SERVER_PORT`nserver.address=$env:SERVER_ADDRESS`nlinli.local.demo.passwords=$env:LINLI_LOCAL_DEMO_PASSWORDS`n"
 # Use the verified ASCII junction to avoid Java properties encoding differences.
 $uploadPropertiesPath = (Join-Path $MysqlProjectRoot '.runtime\uploads').Replace('\','/')
 Add-Content -LiteralPath "$LocalRoot\application-local.properties" -Encoding UTF8 -Value ("linli.storage.root=" + $uploadPropertiesPath)

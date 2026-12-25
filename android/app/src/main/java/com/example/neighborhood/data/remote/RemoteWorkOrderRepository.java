@@ -11,6 +11,7 @@ import java.io.File;
 import java.util.*;
 
 public final class RemoteWorkOrderRepository implements WorkOrderRepository {
+  private static final long IMAGE_TTL = java.util.concurrent.TimeUnit.MINUTES.toMillis(30);
   private final ApiClient api;
   private final File cache;
 
@@ -27,9 +28,8 @@ public final class RemoteWorkOrderRepository implements WorkOrderRepository {
   @Override
   public List<WorkOrder> list(Session session, boolean workspace) {
     List<WorkOrder> result = new ArrayList<>();
-    List<DictionaryOption> categories = categories(session);
     for (JsonObject value : api.pages("/api/work-orders", session)) {
-      WorkOrder order = order(value, categories);
+      WorkOrder order = order(value);
       if (workspace || session.userId.equals(order.ownerId)) result.add(order);
     }
     return result;
@@ -38,7 +38,7 @@ public final class RemoteWorkOrderRepository implements WorkOrderRepository {
   @Override
   public WorkOrder get(Session session, String id) {
     JsonObject detail = api.get("/api/work-orders/" + id, session).getAsJsonObject();
-    WorkOrder order = order(detail.getAsJsonObject("workOrder"), categories(session));
+    WorkOrder order = order(detail.getAsJsonObject("workOrder"));
     Map<String, WorkOrder.LogEntry> logs = new HashMap<>();
     for (JsonElement item : detail.getAsJsonArray("timeline")) {
       JsonObject value = item.getAsJsonObject();
@@ -60,11 +60,20 @@ public final class RemoteWorkOrderRepository implements WorkOrderRepository {
     File directory = new File(cache, session.userId);
     if (!directory.isDirectory() && !directory.mkdirs())
       throw new IllegalStateException("无法保存附件预览");
+    // 只清理下载的预览，草稿中的原图另行保存。
+    long cutoff = System.currentTimeMillis() - IMAGE_TTL;
+    File[] expired = directory.listFiles(file ->
+        file.getName().endsWith(".image") && file.lastModified() <= cutoff);
+    if (expired != null) {
+      for (File file : expired) {
+        if (!file.delete() && file.exists()) android.util.Log.w("WorkOrder", "附件预览缓存清理失败");
+      }
+    }
     for (JsonElement item : detail.getAsJsonArray("attachments")) {
       JsonObject value = item.getAsJsonObject();
       String assetId = text(value, "id");
       File image = new File(directory, UUID.fromString(assetId).toString() + ".image");
-      if (!image.isFile()) api.download(text(value, "url"), session, image);
+      if (!image.isFile() || image.lastModified() <= cutoff) api.download(text(value, "url"), session, image);
       WorkOrder.LogEntry log = logs.get(completed.get(assetId));
       if (log == null) order.imagePaths.add(image.getAbsolutePath());
       else log.imagePaths.add(image.getAbsolutePath());
@@ -121,13 +130,17 @@ public final class RemoteWorkOrderRepository implements WorkOrderRepository {
     else api.send("POST", path, data, session);
   }
 
-  private static WorkOrder order(JsonObject value, List<DictionaryOption> categories) {
+  private static WorkOrder order(JsonObject value) {
     WorkOrder result = new WorkOrder();
     result.id = text(value, "id");
     result.ownerId = text(value, "reporterId");
     result.workerId = text(value, "assigneeId");
+    result.reporterName = text(value, "reporterNickname");
+    result.assigneeName = text(value, "assigneeNickname");
+    result.displayStatus = text(value, "displayStatus");
     result.title = text(value, "title");
-    result.category = DictionaryOption.label(categories, text(value, "category"), category(text(value, "category")));
+    result.category = text(value, "displayCategory");
+    if (result.category.isEmpty()) result.category = category(text(value, "category"));
     result.location = text(value, "location");
     result.description = text(value, "description");
     String status = text(value, "status");

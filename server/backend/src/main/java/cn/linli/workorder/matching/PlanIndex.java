@@ -28,15 +28,18 @@ record PlanIndex(List<Document> documents) {
         }
 
         double overlap(Map<String, Set<String>> query) {
-            if (query.isEmpty()) { return 0; }
             double sum = 0;
+            int dimensions = 0;
             for (var field : query.entrySet()) {
-                Set<String> actual = tags.get(field.getKey());
+                // 原始案例用空集合表示未提及的要素，和新工单缺少该字段时一样跳过。
                 Set<String> expected = field.getValue();
+                if (expected.isEmpty()) { continue; }
+                dimensions++;
+                Set<String> actual = tags.getOrDefault(field.getKey(), Set.of());
                 long common = expected.stream().filter(actual::contains).count();
                 sum += (double) common / (expected.size() + actual.size() - common);
             }
-            return sum / query.size();
+            return dimensions == 0 ? 0 : sum / dimensions;
         }
     }
 

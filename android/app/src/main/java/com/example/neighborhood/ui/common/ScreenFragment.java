@@ -3,7 +3,6 @@ package com.example.neighborhood.ui.common;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.*;
-import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.*;
@@ -31,12 +30,6 @@ public abstract class ScreenFragment<T> extends Fragment {
 
   protected abstract void render(T data);
 
-  protected void renderHeader() {}
-
-  protected @DrawableRes int backdrop() {
-    return 0;
-  }
-
   protected boolean requiresSession() {
     return true;
   }
@@ -44,6 +37,8 @@ public abstract class ScreenFragment<T> extends Fragment {
   @Override
   public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup parent, Bundle state) {
     binding = FragmentScreenBinding.inflate(inflater, parent, false);
+    int backdrop = backgroundResource();
+    if (backdrop != 0) binding.getRoot().setBackground(new ModuleBackdrop(getResources(), backdrop));
     return binding.getRoot();
   }
 
@@ -55,8 +50,7 @@ public abstract class ScreenFragment<T> extends Fragment {
       host().showLogin();
       return;
     }
-    int backdrop = backdrop();
-    host().showBackdrop(backdrop);
+    int backdrop = backgroundResource();
     if (backdrop != 0) {
       int ink = requireContext().getColor(R.color.glass_ink);
       binding.toolbarTitle.setTextColor(ink);
@@ -83,7 +77,6 @@ public abstract class ScreenFragment<T> extends Fragment {
     binding.back.setOnClickListener(v -> host().getOnBackPressedDispatcher().onBackPressed());
     binding.back.setVisibility(host().canGoBack() ? View.VISIBLE : View.GONE);
     binding.refresh.setOnClickListener(v -> refresh());
-    renderHeader();
     model.state.observe(
         getViewLifecycleOwner(),
         result -> {
@@ -102,6 +95,7 @@ public abstract class ScreenFragment<T> extends Fragment {
             renderedData = result.data;
             binding.body.removeAllViews();
             render(result.data);
+            if (backgroundResource() != 0) GlassTheme.apply(binding.getRoot());
           }
           if (result.loading) disableBody(binding.body);
           if (result.message != null) {
@@ -129,7 +123,26 @@ public abstract class ScreenFragment<T> extends Fragment {
     return (MainActivity) requireActivity();
   }
 
+  public int backgroundResource() {
+    if (getArguments() != null && getArguments().containsKey("module_background"))
+      return getArguments().getInt("module_background");
+    String group = getClass().getPackage().getName();
+    if (group.endsWith(".workorder")) return R.drawable.community_problem;
+    if (group.endsWith(".activity")) return R.drawable.community_activity;
+    if (group.endsWith(".profile") || group.endsWith(".interest"))
+      return R.drawable.community_me;
+    if (group.endsWith(".home") || group.endsWith(".workspace"))
+      return R.drawable.community_garden;
+    return 0;
+  }
+
   protected void open(Fragment fragment) {
+    int background = backgroundResource();
+    if (background != 0) {
+      Bundle args = fragment.getArguments() == null ? new Bundle() : new Bundle(fragment.getArguments());
+      args.putInt("module_background", background);
+      fragment.setArguments(args);
+    }
     host().open(fragment);
   }
 

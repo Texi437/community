@@ -106,6 +106,7 @@ public class ActivityService {
         } catch (DuplicateKeyException ex) {
             throw duplicate();
         }
+        if (auto) mapper.notifyDisplaced(venue.id(), request.startsAt(), request.endsAt(), "");
         return view(findView(id, userId), userId, now);
     }
 
@@ -127,6 +128,7 @@ public class ActivityService {
         }
         requireUpdated(mapper.review(id, request.approved() ? PUBLISHED : REJECTED, request.version(),
             user.id(), reasons, now));
+        if (request.approved()) mapper.notifyDisplaced(venue.id(), activity.startsAt(), activity.endsAt(), "");
         return view(findView(id, user.id()), user.id(), now);
     }
 

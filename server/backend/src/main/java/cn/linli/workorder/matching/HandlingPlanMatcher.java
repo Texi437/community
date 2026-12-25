@@ -23,15 +23,21 @@ public class HandlingPlanMatcher {
                              boolean hasHistory) {}
     public record Result(int compensationPercent, List<Suggestion> suggestions) {}
 
-    record Plan(String name, String situation, List<String> actions) {}
+    public static final String VERSION = "bge-small-zh-v1.5-adaptive-v1";
+
+    public Map<String, Plan> plans() {
+        return Collections.unmodifiableMap(index.plans);
+    }
+
+    public record Plan(String name, String situation, List<String> actions) {}
     record Index(Map<String, Plan> plans, Map<String, Map<String, Pattern>> rules,
                  List<Document> history, List<Document> catalog, Gate gate) {}
 
     record Gate(double[] mean, double[] scale, double[] coefficients, double intercept) {
-        boolean supports(String winner, Ranking catalog, Ranking history, double overlap) {
+        static double[] features(String winner, Ranking catalog, Ranking history, double overlap) {
             double best = catalog.lexical().values().stream().findFirst().orElse(0.0);
             // 特征顺序与训练时一致。逻辑回归原始得分大于零，对应模型分数大于 0.5。
-            double[] features = {
+            return new double[] {
                 best == 0 ? 0 : Ranking.lead(catalog.lexical(), winner) / best,
                 Ranking.lead(catalog.semantic(), winner),
                 catalog.semantic().get(winner),
@@ -40,6 +46,9 @@ public class HandlingPlanMatcher {
                 overlap,
                 history.agree() ? 1 : 0
             };
+        }
+
+        boolean supports(double[] features) {
             double logit = intercept;
             for (int i = 0; i < features.length; i++) {
                 logit += (features[i] - mean[i]) / scale[i] * coefficients[i];
@@ -51,7 +60,14 @@ public class HandlingPlanMatcher {
     private static final Pattern SPACE = Pattern.compile("(?U)\\s+");
     private final Index index;
     private final BgeEncoder encoder;
-    private final PlanIndex history;
+    record Model(String version, PlanIndex history, Gate gate) {}
+    public record Prediction(String version, Result result) {}
+    record Query(List<String> words, float[] vector, Map<String, Set<String>> tags, Ranking plans) {
+        String winner() { return plans.ranks().keySet().iterator().next(); }
+    }
+
+    private final Model baseline;
+    private volatile Model active;
     private final PlanIndex catalog;
 
     public HandlingPlanMatcher(ObjectMapper json, BgeEncoder encoder) throws IOException {
@@ -59,28 +75,54 @@ public class HandlingPlanMatcher {
             index = json.readValue(input, Index.class);
         }
         this.encoder = encoder;
-        history = new PlanIndex(index.history);
+        baseline = new Model(VERSION, new PlanIndex(index.history), index.gate);
+        active = baseline;
         catalog = new PlanIndex(index.catalog);
     }
 
-    /** 按工单标题和描述返回前三条建议，补偿比例只作用于缺少历史案例的方案。 */
+    Model baseline() { return baseline; }
+    Model active() { return active; }
+    void activate(Model model) { active = model; }
+
     public Result match(String title, String description) {
-        String text = SPACE.matcher(Normalizer.normalize(title + " " + description, Normalizer.Form.NFKC))
-            .replaceAll(" ").strip();
+        return predict(title, description).result();
+    }
+
+    public Prediction predict(String title, String description) {
+        // 一次派单只读一次版本，防止切换时把旧排序记到新模型名下。
+        Model model = active;
+        return new Prediction(model.version(), match(query(title + " " + description), model));
+    }
+
+    Query query(String raw) {
+        String text = SPACE.matcher(Normalizer.normalize(raw, Normalizer.Form.NFKC)).replaceAll(" ").strip();
         var words = PlanIndex.terms(text);
-        var vector = encoder.encode(text);
-        var cases = history.search(words, vector);
-        var plans = catalog.search(words, vector);
-        var tags = extract(text);
+        return query(words, encoder.encode(text), extract(text));
+    }
+
+    Query query(List<String> words, float[] vector, Map<String, Set<String>> tags) {
+        return new Query(words, vector, tags, catalog.search(words, vector));
+    }
+
+    private Map<String, Double> overlaps(Query query, PlanIndex history) {
         Map<String, Double> elements = new HashMap<>();
         for (Document doc : history.documents()) {
-            elements.merge(doc.plan(), doc.overlap(tags), Math::max);
+            elements.merge(doc.plan(), doc.overlap(query.tags()), Math::max);
         }
-        var scores = new Scores(cases.ranks(), elements, plans.ranks());
-        String winner = plans.ranks().keySet().iterator().next();
-        // 两路历史检索一致时，模型分数超过 0.5 的缺例方案才可以替换首选。
-        boolean supportedMissingPlan = !cases.ranks().containsKey(winner)
-            && index.gate.supports(winner, plans, cases, Collections.max(elements.values()));
+        return elements;
+    }
+
+    double[] features(Query query, PlanIndex history) {
+        return Gate.features(query.winner(), query.plans(), history.search(query.words(), query.vector()),
+            Collections.max(overlaps(query, history).values()));
+    }
+
+    Result match(Query query, Model model) {
+        var cases = model.history().search(query.words(), query.vector());
+        var elements = overlaps(query, model.history());
+        var scores = new Scores(cases.ranks(), elements, query.plans().ranks());
+        boolean supportedMissingPlan = !cases.ranks().containsKey(query.winner())
+            && model.gate().supports(Gate.features(query.winner(), query.plans(), cases, Collections.max(elements.values())));
         int percent = cases.agree() && !supportedMissingPlan ? scores.protectFirst() : 100;
         var suggestions = scores.top(percent).stream().map(code -> {
             Plan plan = index.plans.get(code);

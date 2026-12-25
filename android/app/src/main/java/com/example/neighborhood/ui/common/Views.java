@@ -5,12 +5,10 @@ import android.graphics.Typeface;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
-import androidx.annotation.DrawableRes;
-import androidx.core.view.ViewCompat;
 import androidx.lifecycle.SavedStateHandle;
+import com.example.neighborhood.model.DictionaryOption;
 import com.example.neighborhood.R;
 import com.example.neighborhood.databinding.*;
-import com.example.neighborhood.model.DictionaryOption;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
@@ -54,32 +52,19 @@ public final class Views {
       LinearLayout parent, String tag, String title, String detail, Runnable action) {
     ItemCardBinding card =
         ItemCardBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
-    bindCard(card, tag, title, detail, action);
-    parent.addView(card.getRoot());
-    return card.getRoot();
-  }
-
-  static void bindCard(
-      ItemCardBinding card, String tag, String title, String detail, Runnable action) {
     card.tag.setText(tag);
     card.tag.setVisibility(tag == null || tag.isEmpty() ? View.GONE : View.VISIBLE);
     card.title.setText(title);
     card.detail.setText(detail);
     card.detail.setVisibility(detail == null || detail.isEmpty() ? View.GONE : View.VISIBLE);
-    MaterialCardView root = card.getRoot();
-    root.setOnClickListener(action == null ? null : view -> action.run());
-    root.setClickable(action != null);
-    root.setFocusable(action != null);
-  }
-
-  public static TextView photoHeader(LinearLayout parent, @DrawableRes int image, String title) {
-    ItemPhotoHeaderBinding header =
-        ItemPhotoHeaderBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
-    header.photo.setImageResource(image);
-    header.title.setText(title);
-    ViewCompat.setAccessibilityHeading(header.title, true);
-    parent.addView(header.getRoot());
-    return header.title;
+    if (action != null) {
+      card.getRoot().setClickable(true);
+      card.getRoot().setFocusable(true);
+      card.getRoot().setOnClickListener(v -> action.run());
+    }
+    parent.addView(card.getRoot());
+    GlassTheme.apply(card.getRoot());
+    return card.getRoot();
   }
 
   public static TextInputEditText field(
@@ -117,17 +102,21 @@ public final class Views {
     text(parent, label, 14, R.color.ink);
     Spinner spinner = new Spinner(parent.getContext());
     spinner.setMinimumHeight(dp(parent.getContext(), 48));
-    setSpinnerItems(spinner, values);
+    ArrayAdapter<T> adapter =
+        new ArrayAdapter<>(
+            parent.getContext(), android.R.layout.simple_spinner_dropdown_item, values) {
+          @Override public View getView(int position, View recycled, ViewGroup group) {
+            View v=super.getView(position,recycled,group); GlassTheme.apply(v); return v;
+          }
+          @Override public View getDropDownView(int position, View recycled, ViewGroup group) {
+            View v=super.getDropDownView(position,recycled,group); v.setBackgroundColor(0xFF304853); GlassTheme.apply(v); return v;
+          }
+        };
+    spinner.setAdapter(adapter);
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
     params.bottomMargin = dp(parent.getContext(), 16);
     parent.addView(spinner, params);
     return spinner;
-  }
-
-  public static <T> void setSpinnerItems(Spinner spinner, List<T> values) {
-    spinner.setAdapter(
-        new ArrayAdapter<>(
-            spinner.getContext(), android.R.layout.simple_spinner_dropdown_item, values));
   }
 
   public static Spinner options(

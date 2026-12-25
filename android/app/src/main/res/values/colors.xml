@@ -13,4 +13,5 @@
     <color name="glass_surface">#b3304853</color>
     <color name="glass_stroke">#66ffffff</color>
     <color name="glass_disabled">#99e1eee8</color>
+    <color name="accent">#ebcb85</color>
 </resources>

@@ -26,4 +26,5 @@
     <string name="work_order_status_filter">状态</string>
     <string name="work_order_status_all">全部状态</string>
     <string name="replace_report_location">替换原地点 · %1$s</string>
+    <string name="retry">重新加载</string>
 </resources>

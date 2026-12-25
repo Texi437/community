@@ -26,6 +26,7 @@ public final class WorkspaceFragment extends ScreenFragment<WorkspaceFragment.Ac
   protected void render(Access data) {
     heading("社区工作台", null);
     Views.card(binding.body, "", "工单处理", null, () -> open(WorkOrderListFragment.create(true)));
+    Views.card(binding.body, "", "场地使用记录", null, () -> open(new VenueLedgerFragment()));
     if (data.role() == Session.Role.ADMIN) {
       Views.card(
           binding.body, "", "活动例外处理", null, () -> open(ActivityListFragment.create("review")));

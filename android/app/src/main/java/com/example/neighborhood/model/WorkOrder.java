@@ -22,6 +22,9 @@ public final class WorkOrder {
   public String clientRequestId;
   public String ownerId;
   public String workerId;
+  public String reporterName = "";
+  public String assigneeName = "";
+  public String displayStatus = "";
   public String title;
   public String category;
   public String location;
@@ -31,6 +34,17 @@ public final class WorkOrder {
   public long createdAt;
   public List<String> imagePaths = new ArrayList<>();
   public List<LogEntry> timeline = new ArrayList<>();
+
+  public String statusLabel() {
+    return displayStatus.isEmpty() ? status.label : displayStatus;
+  }
+
+  public String people() {
+    String reporter = reporterName.isEmpty() ? "未填写" : reporterName;
+    String worker = assigneeName;
+    if (worker.isEmpty()) worker = workerId == null || workerId.isEmpty() ? "未指派" : "待核实";
+    return "诉求人：" + reporter + "\n处理人：" + worker;
+  }
 
   public static final class LogEntry {
     public long time;

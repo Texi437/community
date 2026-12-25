@@ -30,9 +30,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\import-stage-data.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-默认MySQL端口3307，服务端口8080。若电脑上已经运行另一套项目环境，请先停止它，或在首次初始化时使用 `init-db.ps1 -DbPort 3308 -ServerPort 8081` 并同步Android访问地址及ADB转发端口。已有环境只需打包并启动；修改已运行后端前先执行stop.ps1。脚本拒绝覆盖已存在的数据库或不属于本项目的服务。
+默认MySQL端口3307，服务端口8080。若电脑上已经运行另一套项目环境，请先停止它，或在首次初始化时使用 `init-db.ps1 -DbPort 3308 -ServerPort 8081` 并同步Android访问地址及ADB转发端口。升级已有环境时，先备份数据库，运行 `scripts/stop.ps1 -KeepDatabase`，再依次执行迁移、IDE 配置和启动脚本。脚本拒绝覆盖已存在的数据库或不属于本项目的服务。
 
-数据库16张业务表及字段使用中文，Java/JSON接口保持英文。V001–V007按顺序校验和执行；`current-schema.sql`仅供阅读，不与迁移重复执行。后端数据库配置由本机 `.local/environment.json` 管理，未包含在包内。
+数据库包含 23 张业务表。迁移脚本按 V001–V013 的顺序执行，`current-schema.sql` 仅供查阅。后端配置保存在本机 `.local/environment.json`。
+
+V013 将账号字段改名为“密码”，保留已有值。标准配置继续使用 BCrypt。明文只用于单独配置的本机演示环境，切换配置不会自动转换已有账号。请勿提交本机配置、密码或数据库备份。
 
 ## 初始记录
 

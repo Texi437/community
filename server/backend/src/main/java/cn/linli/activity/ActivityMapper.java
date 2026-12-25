@@ -93,6 +93,8 @@ public interface ActivityMapper {
     @Select("""
         SELECT EXISTS (SELECT 1 FROM `社区活动` WHERE `场地编号` = #{venueId} AND `状态` = 'PUBLISHED'
                        AND `开始时间` < #{endsAt} AND `结束时间` > #{startsAt})
+            OR EXISTS (SELECT 1 FROM 场地使用记录 WHERE 场地编号=#{venueId} AND 状态='已协调'
+                       AND 开始时间 < #{endsAt} AND 结束时间 > #{startsAt})
         """)
     boolean venueOccupied(@Param("venueId") long venueId, @Param("startsAt") Instant startsAt,
                           @Param("endsAt") Instant endsAt);
@@ -134,6 +136,10 @@ public interface ActivityMapper {
             SELECT 1 FROM `活动报名` e JOIN `社区活动` a ON a.`活动编号` = e.`活动编号`
             WHERE e.`用户编号` = #{userId} AND e.`状态` = 'CONFIRMED' AND e.`活动编号` <> #{id}
             AND a.`状态` = 'PUBLISHED' AND a.`开始时间` < #{endsAt} AND a.`结束时间` > #{startsAt}
+        ) OR EXISTS (
+            SELECT 1 FROM 机会响应 r JOIN 场地使用记录 g USING(机会编号)
+            WHERE r.用户编号=#{userId} AND r.状态='CONFIRMED' AND g.状态='已协调'
+                AND g.开始时间 < #{endsAt} AND g.结束时间 > #{startsAt}
         )
         """)
     boolean enrollmentOverlaps(@Param("userId") long userId, @Param("id") String id,
@@ -167,4 +173,15 @@ public interface ActivityMapper {
         LIMIT #{size} OFFSET #{offset}
         """)
     List<Participant> participants(@Param("id") String id, @Param("size") int size, @Param("offset") long offset);
+
+    @Insert("""
+        INSERT INTO 机会通知(机会编号,用户编号,内容)
+        SELECT o.机会编号,r.用户编号,'这个时段已被占用，请在活动机会中选择其他时段。'
+        FROM 活动机会 o JOIN 机会响应 r USING(机会编号)
+        WHERE o.场地编号=#{venue} AND o.机会编号<>#{exceptId} AND r.状态='INTERESTED'
+          AND o.开始时间<#{end} AND o.结束时间>#{start}
+          AND NOT EXISTS (SELECT 1 FROM 场地使用记录 g WHERE g.机会编号=o.机会编号)
+        """)
+    void notifyDisplaced(@Param("venue") long venue, @Param("start") Instant start,
+                         @Param("end") Instant end, @Param("exceptId") String exceptId);
 }

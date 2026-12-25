@@ -2,6 +2,7 @@ package cn.linli.config;
 
 import cn.linli.auth.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -18,7 +19,14 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class SecurityConfig {
     @Bean
-    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
+    PasswordEncoder passwordEncoder(@Value("${linli.local.demo.passwords:false}") boolean localDemo,
+                                    @Value("${spring.datasource.url:}") String url) {
+        if (!localDemo) return new BCryptPasswordEncoder(12);
+        if (!url.startsWith("jdbc:mysql://127.0.0.1:")) {
+            throw new IllegalStateException("演示密码仅支持本机数据库");
+        }
+        return new LocalDemoPasswords();
+    }
 
     @Bean
     Clock clock() { return Clock.systemUTC(); }
@@ -45,8 +53,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/activities/{id}/review").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/activities", "/api/activities/{id}/cancel", "/api/activities/{id}/end", "/api/activities/{id}/enroll", "/api/activities/{id}/withdraw").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
+                .requestMatchers("/api/admin/model/**").hasRole("ADMIN")
+                .requestMatchers("/api/admin/training-samples", "/api/admin/training-samples/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/work-orders/assist").hasRole("RESIDENT")
                 .requestMatchers("/api/work-orders", "/api/work-orders/**").hasAnyRole("RESIDENT", "STAFF", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/opportunity-board", "/api/opportunity-board/unread").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/opportunity-board/**").hasRole("RESIDENT")
+                .requestMatchers("/api/venue-uses", "/api/venue-uses/**").hasAnyRole("STAFF", "ADMIN")
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((req, res, ex) -> SecurityErrors.write(json, res, 401, "UNAUTHENTICATED", "请先登录"))

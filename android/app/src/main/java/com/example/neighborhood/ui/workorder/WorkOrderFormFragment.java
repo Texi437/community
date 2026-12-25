@@ -99,7 +99,7 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
     restore(draft);
     if (!model.form.contains("request_id"))
       model.form.set("request_id", UUID.randomUUID().toString());
-    heading("说说遇到的问题", null);
+    GlassTheme.art(binding.body, "说说您遇到的问题");
     if (session.role == Session.Role.RESIDENT) {
       if (!data.categories().isEmpty()) button("语音与辅助填单", this::showInput);
       String evidence = model.form.get("assist_sources");
@@ -108,8 +108,8 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
             .setTitle("上次采纳的建议").setMessage(evidence).setPositiveButton("关闭", null).show());
       }
     }
-    Views.field(binding.body, "标题", "title", "", model.form, InputType.TYPE_CLASS_TEXT);
     if (!data.categories().isEmpty()) showCategories(data.categories());
+    Views.field(binding.body, "标题", "title", "", model.form, InputType.TYPE_CLASS_TEXT);
     Views.field(binding.body, "问题地点", "location", "", model.form, InputType.TYPE_CLASS_TEXT);
     Views.field(
             binding.body,
@@ -118,10 +118,15 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
             "",
             model.form,
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE)
-        .setMinLines(3);
+        .setMinLines(5);
     List<String> images = ImageFiles.paths(model.form.get("images"));
     if (!images.isEmpty()) Views.images(binding.body, images);
-    button("添加图片（最多 3 张）", () -> imagePicker.launch("image/*"));
+    var add = Views.button(binding.body, "＋", () -> imagePicker.launch("image/*"));
+    add.setContentDescription("添加图片");
+    add.setTextSize(32);
+    int size = Views.dp(requireContext(), 80);
+    add.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+    Views.text(binding.body, "添加图片（最多 3 张）", 12, R.color.muted);
     if (!images.isEmpty())
       button(
           "移除所有图片",
@@ -134,7 +139,7 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
       Views.card(binding.body, "", "分类暂不可用", data.error() == null ? "请刷新后再提交" : data.error(), null);
       return;
     }
-    button("提交诉求", () -> submitReport(data.categories()));
+    button("提交", () -> submitReport(data.categories()));
     if (data.preview() != null) reviewPreview(data);
   }
 
@@ -245,7 +250,6 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
   }
 
   private void showCategories(List<DictionaryOption> categories) {
-    Views.text(binding.body, "事项分类", 14, R.color.ink);
     String saved = model.form.get("category");
     int selected;
     if (saved == null) {
@@ -260,9 +264,16 @@ public final class WorkOrderFormFragment extends DraftFragment<WorkOrderFormFrag
     choices.setSelectionRequired(true);
     for (int i = 0; i < categories.size(); i++) {
       DictionaryOption option = categories.get(i);
-      Chip chip = new Chip(requireContext());
+      Chip chip = new Chip(new androidx.appcompat.view.ContextThemeWrapper(
+          requireContext(), R.style.TransparentChipTheme));
       chip.setId(View.generateViewId());
       chip.setText(option.label);
+      chip.setTextColor(android.graphics.Color.WHITE);
+      chip.setChipCornerRadius(Views.dp(requireContext(), 24));
+      chip.setChipStrokeWidth(Views.dp(requireContext(), 1));
+      chip.setChipStrokeColor(android.content.res.ColorStateList.valueOf(0x88FFFFFF));
+      chip.setChipBackgroundColor(new android.content.res.ColorStateList(
+          new int[][] {{android.R.attr.state_checked}, {}}, new int[] {0xCC385668, 0x33304853}));
       chip.setCheckable(true);
       chip.setOnClickListener(v -> model.form.set("_categoryChosen", true));
       chip.setOnCheckedChangeListener(

@@ -17,16 +17,20 @@ public class ImportStageData {
         Properties config = new Properties();
         try (var reader = Files.newBufferedReader(Path.of(args[0]))) { config.load(reader); }
         var encoder = new BCryptPasswordEncoder(12);
+        boolean local = Boolean.parseBoolean(config.getProperty("localDemo", "false"));
         try (var db = DriverManager.getConnection(config.getProperty("url"), config.getProperty("user"), config.getProperty("password"))) {
             db.setAutoCommit(false);
             try {
                 int existing = 0;
                 for (String[] account : ACCOUNTS) {
-                    try (var query = db.prepareStatement("SELECT `角色`,`密码摘要` FROM `用户账号` WHERE `用户名`=?")) {
+                    try (var query = db.prepareStatement("SELECT `角色`,`密码` FROM `用户账号` WHERE `用户名`=?")) {
                         query.setString(1, account[0]);
                         try (var rows = query.executeQuery()) {
                             if (!rows.next()) continue;
-                            if (!account[2].equals(rows.getString(1)) || !encoder.matches(config.getProperty(account[0]), rows.getString(2)))
+                            String password = config.getProperty(account[0]);
+                            String stored = rows.getString(2);
+                            boolean matches = local ? stored.equals(password) : encoder.matches(password, stored);
+                            if (!account[2].equals(rows.getString(1)) || !matches)
                                 throw new IllegalStateException("Existing account will not be overwritten: " + account[0]);
                             existing++;
                         }
@@ -46,8 +50,8 @@ public class ImportStageData {
                 for (String[] account : ACCOUNTS) {
                     String password = config.getProperty(account[0]);
                     if (password == null || password.length() < 16) throw new IllegalArgumentException("Missing generated credential");
-                    try (var insert = db.prepareStatement("INSERT INTO `用户账号` (`用户名`,`密码摘要`,`昵称`,`角色`) VALUES (?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
-                        insert.setString(1, account[0]); insert.setString(2, encoder.encode(password));
+                    try (var insert = db.prepareStatement("INSERT INTO `用户账号` (`用户名`,`密码`,`昵称`,`角色`) VALUES (?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+                        insert.setString(1, account[0]); insert.setString(2, local ? password : encoder.encode(password));
                         insert.setString(3, account[1]); insert.setString(4, account[2]); insert.executeUpdate();
                         try (var keys = insert.getGeneratedKeys()) {
                             if (!keys.next()) throw new IllegalStateException("Account key missing");

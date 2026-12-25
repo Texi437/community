@@ -1,14 +1,15 @@
 package com.example.neighborhood.ui.workorder;
 
+import android.widget.LinearLayout;
 import android.os.Bundle;
 import android.text.InputType;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import com.example.neighborhood.R;
 import com.example.neighborhood.data.DraftStore;
 import com.example.neighborhood.domain.WorkOrderPolicy;
 import com.example.neighborhood.model.*;
 import com.example.neighborhood.ui.common.*;
+import com.example.neighborhood.ui.workspace.VenueLedgerFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.*;
 
@@ -63,24 +64,21 @@ public final class WorkOrderDetailFragment extends ScreenFragment<WorkOrderDetai
     WorkOrder order = data.order();
     if (data.importedImages() != null) model.form.set("completion_images", data.importedImages());
     heading(order.title, "提交于 " + Times.format(order.createdAt));
-    Views.card(binding.body, "当前状态", order.status.label, null, null)
-        .setCardBackgroundColor(requireContext().getColor(R.color.brand_soft));
-    Views.card(
-        binding.body,
-        order.category,
-        "问题信息",
-        order.location + "\n" + order.description,
-        null);
+    LinearLayout status = CommunityCards.panel(binding.body, null);
+    CommunityCards.label(status, "当前状态", 14, false);
+    CommunityCards.label(status, order.statusLabel(), 22, true);
+    CommunityCards.label(status, order.people(), 15, false);
+    CommunityCards.heading(binding.body, "问题信息");
+    LinearLayout details = CommunityCards.panel(binding.body, null);
+    CommunityCards.label(details, order.category + " · " + order.location + "\n\n" + order.description, 16, false);
     Views.images(binding.body, order.imagePaths);
-    Views.text(binding.body, "处理进度", 18, R.color.ink);
+    if (session.role != Session.Role.RESIDENT)
+      button("查看或关联活动", () -> open(VenueLedgerFragment.forOrder(order.id)));
+    CommunityCards.heading(binding.body, "处理进度");
     for (int i = order.timeline.size() - 1; i >= 0; i--) {
       WorkOrder.LogEntry entry = order.timeline.get(i);
-      Views.card(
-          binding.body,
-          (i == order.timeline.size() - 1 ? "最新进度 · " : "") + Times.format(entry.time),
-          entry.label,
-          entry.actorNickname + (entry.note.isEmpty() ? "" : "\n" + entry.note),
-          null);
+      CommunityCards.timeline(binding.body, Times.format(entry.time), entry.label,
+          entry.actorNickname + (entry.note.isEmpty() ? "" : "\n" + entry.note), i == order.timeline.size() - 1);
       Views.images(binding.body, entry.imagePaths);
     }
     Set<WorkOrderPolicy.Action> actions = WorkOrderPolicy.allowedActions(session, order);
@@ -94,9 +92,10 @@ public final class WorkOrderDetailFragment extends ScreenFragment<WorkOrderDetai
               InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE)
           .setMinLines(2);
     if (actions.contains(WorkOrderPolicy.Action.COMPLETE)) {
-      Views.images(binding.body, completionImages());
+      List<String> images = completionImages();
+      Views.images(binding.body, images);
       button("添加办结图片", () -> imagePicker.launch("image/*"));
-      if (!completionImages().isEmpty())
+      if (!images.isEmpty())
         button(
             "移除办结图片",
             () -> {
@@ -149,10 +148,7 @@ public final class WorkOrderDetailFragment extends ScreenFragment<WorkOrderDetai
   }
 
   private List<String> completionImages() {
-    String paths = model.form.get("completion_images");
-    return paths == null || paths.isEmpty()
-        ? new ArrayList<>()
-        : new ArrayList<>(Arrays.asList(paths.split("\n")));
+    return ImageFiles.paths(model.form.get("completion_images"));
   }
 
   private void transition(WorkOrder order, WorkOrderPolicy.Action action, String worker) {
